@@ -121,10 +121,7 @@ public static partial class Startup
             // Used to deploy the front-end Nuxt client
             if (env.IsProduction())
             {
-                var path = Path.Combine(
-                    Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) ?? "",
-                    "wwwroot"
-                );
+                var path = Path.Combine(AppContext.BaseDirectory, "wwwroot");
                 _log.Here().Debug("Setting up SPA static files for production at {Path}", path);
                 services.AddSpaStaticFiles(configuration => configuration.RootPath = path);
             }

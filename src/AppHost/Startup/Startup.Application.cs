@@ -1,4 +1,3 @@
-using System.Reflection;
 using Microsoft.AspNetCore.Http.Extensions;
 using Reaparr.Settings.Contracts;
 
@@ -23,7 +22,7 @@ public static partial class Startup
         _log.Here()
             .Information(
                 "Running location: {Location}",
-                Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location)
+                AppContext.BaseDirectory
             );
 
         // This has to always be first
