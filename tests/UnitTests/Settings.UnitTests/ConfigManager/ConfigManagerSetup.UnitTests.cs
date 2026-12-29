@@ -150,6 +150,18 @@ public class ConfigManagerSetupUnitTests : BaseUnitTest<ConfigManager>
             persisted.NetworkSettings.TrustProxyHeaders.ShouldBeFalse();
             persisted.AuthenticationSettings.HeaderAuthentication.Enabled.ShouldBeFalse();
             persisted.AuthenticationSettings.HeaderAuthentication.MapToFirstUser.ShouldBeFalse();
+
+            settings.GeneralSettings.FirstTimeSetup = false;
+            Thread.Sleep(700);
+
+            persisted = UserSettingsSerializer.Deserialize(file.ReadAllText(paths.ConfigFileLocation));
+            persisted.GeneralSettings.FirstTimeSetup.ShouldBeFalse();
+            persisted.NetworkSettings.TrustProxyHeaders.ShouldBeFalse();
+            persisted.NetworkSettings.AllowedProxyIps.ShouldBeEmpty();
+            persisted.AuthenticationSettings.HeaderAuthentication.Enabled.ShouldBeFalse();
+            persisted.AuthenticationSettings.HeaderAuthentication.TrustedProxies.ShouldBeEmpty();
+            persisted.AuthenticationSettings.HeaderAuthentication.RequireHttps.ShouldBeTrue();
+            persisted.AuthenticationSettings.HeaderAuthentication.MapToFirstUser.ShouldBeFalse();
         }
         finally
         {

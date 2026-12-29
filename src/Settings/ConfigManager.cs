@@ -15,6 +15,14 @@ public class ConfigManager : IConfigManager
     private readonly IPath _path;
     private readonly IDirectory _directory;
 
+    private bool? _persistedTrustProxyHeaders;
+    private List<string>? _persistedAllowedProxyIps;
+    private string? _persistedBasePath;
+    private bool? _persistedHeaderAuthEnabled;
+    private List<string>? _persistedHeaderAuthTrustedProxies;
+    private bool? _persistedHeaderAuthRequireHttps;
+    private bool? _persistedHeaderAuthMapToFirstUser;
+
     #endregion
 
     #region Constructor
@@ -157,7 +165,8 @@ public class ConfigManager : IConfigManager
     {
         _log.Here().Verbose("Saving user config settings now");
 
-        var jsonSettings = UserSettingsSerializer.Serialize(_userSettings);
+        var settingsToPersist = CreateSettingsForPersistence();
+        var jsonSettings = UserSettingsSerializer.Serialize(settingsToPersist);
 
         var writeResult = WriteToConfigFile(jsonSettings);
 
@@ -354,6 +363,7 @@ public class ConfigManager : IConfigManager
         {
             if (TryGetEnvironmentBool(EnvKeys.TrustProxyHeaders, out var trustProxyHeaders))
             {
+                _persistedTrustProxyHeaders ??= network.TrustProxyHeaders;
                 network.TrustProxyHeaders = trustProxyHeaders;
                 applied = true;
                 _log.Here().Information("Applied environment override TrustProxyHeaders={Value}", trustProxyHeaders);
@@ -362,6 +372,7 @@ public class ConfigManager : IConfigManager
             var allowedProxyIps = GetEnvironmentList(EnvKeys.AllowedProxyIps);
             if (allowedProxyIps is not null)
             {
+                _persistedAllowedProxyIps ??= [.. network.AllowedProxyIps];
                 network.AllowedProxyIps = FilterValidProxyEntries(allowedProxyIps, EnvKeys.AllowedProxyIps);
                 applied = true;
                 _log.Here()
@@ -376,6 +387,7 @@ public class ConfigManager : IConfigManager
             {
                 if (NetworkSettingsValidation.IsValidBasePath(basePath))
                 {
+                    _persistedBasePath ??= network.BasePath;
                     network.BasePath = basePath;
                     applied = true;
                     _log.Here().Information("Applied environment override BasePath={BasePath}", basePath);
@@ -388,6 +400,7 @@ public class ConfigManager : IConfigManager
 
             if (TryGetEnvironmentBool(EnvKeys.HeaderAuthEnabled, out var headerAuthEnabled))
             {
+                _persistedHeaderAuthEnabled ??= headerAuthentication.Enabled;
                 headerAuthentication.Enabled = headerAuthEnabled;
                 applied = true;
                 _log.Here()
@@ -400,6 +413,7 @@ public class ConfigManager : IConfigManager
             var headerAuthTrustedProxies = GetEnvironmentList(EnvKeys.HeaderAuthTrustedProxies);
             if (headerAuthTrustedProxies is not null)
             {
+                _persistedHeaderAuthTrustedProxies ??= [.. headerAuthentication.TrustedProxies];
                 headerAuthentication.TrustedProxies = FilterValidProxyEntries(
                     headerAuthTrustedProxies,
                     EnvKeys.HeaderAuthTrustedProxies
@@ -414,6 +428,7 @@ public class ConfigManager : IConfigManager
 
             if (TryGetEnvironmentBool(EnvKeys.HeaderAuthRequireHttps, out var requireHttps))
             {
+                _persistedHeaderAuthRequireHttps ??= headerAuthentication.RequireHttps;
                 headerAuthentication.RequireHttps = requireHttps;
                 applied = true;
                 _log.Here()
@@ -425,6 +440,7 @@ public class ConfigManager : IConfigManager
 
             if (TryGetEnvironmentBool(EnvKeys.HeaderAuthMapToFirstUser, out var mapToFirstUser))
             {
+                _persistedHeaderAuthMapToFirstUser ??= headerAuthentication.MapToFirstUser;
                 headerAuthentication.MapToFirstUser = mapToFirstUser;
                 applied = true;
                 _log.Here()
@@ -461,6 +477,43 @@ public class ConfigManager : IConfigManager
         if (applied)
             _log.Here().Debug("Applied environment overrides to runtime settings without persisting them");
     }
+
+    private IUserSettings CreateSettingsForPersistence()
+    {
+        if (_userSettings is not UserSettings userSettings || !HasPersistedEnvironmentOverrides())
+            return _userSettings;
+
+        var snapshot = UserSettingsSerializer.Deserialize(UserSettingsSerializer.Serialize(userSettings));
+        if (_persistedTrustProxyHeaders.HasValue)
+            snapshot.NetworkSettings.TrustProxyHeaders = _persistedTrustProxyHeaders.Value;
+        if (_persistedAllowedProxyIps is not null)
+            snapshot.NetworkSettings.AllowedProxyIps = [.. _persistedAllowedProxyIps];
+        if (_persistedBasePath is not null)
+            snapshot.NetworkSettings.BasePath = _persistedBasePath;
+        if (_persistedHeaderAuthEnabled.HasValue)
+            snapshot.AuthenticationSettings.HeaderAuthentication.Enabled = _persistedHeaderAuthEnabled.Value;
+        if (_persistedHeaderAuthTrustedProxies is not null)
+            snapshot.AuthenticationSettings.HeaderAuthentication.TrustedProxies =
+            [
+                .. _persistedHeaderAuthTrustedProxies,
+            ];
+        if (_persistedHeaderAuthRequireHttps.HasValue)
+            snapshot.AuthenticationSettings.HeaderAuthentication.RequireHttps = _persistedHeaderAuthRequireHttps.Value;
+        if (_persistedHeaderAuthMapToFirstUser.HasValue)
+            snapshot.AuthenticationSettings.HeaderAuthentication.MapToFirstUser =
+                _persistedHeaderAuthMapToFirstUser.Value;
+
+        return snapshot;
+    }
+
+    private bool HasPersistedEnvironmentOverrides() =>
+        _persistedTrustProxyHeaders.HasValue
+        || _persistedAllowedProxyIps is not null
+        || _persistedBasePath is not null
+        || _persistedHeaderAuthEnabled.HasValue
+        || _persistedHeaderAuthTrustedProxies is not null
+        || _persistedHeaderAuthRequireHttps.HasValue
+        || _persistedHeaderAuthMapToFirstUser.HasValue;
 
     private List<string> FilterValidProxyEntries(IEnumerable<string> entries, string envKey)
     {
