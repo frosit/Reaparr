@@ -100,4 +100,61 @@ public class ConfigManagerSetupUnitTests : BaseUnitTest<ConfigManager>
             .ShouldBe(new Dictionary<string, int?> { ["23:30"] = 321 }, ignoreOrder: true);
         saved.ServerSettings.GetDownloadSchedule("retained").ShouldBe(serverSchedule);
     }
+
+    [Test]
+    [NotInParallel]
+    public void ShouldApplyEnvironmentOverridesInMemoryWithoutPersistingThem()
+    {
+        // Arrange
+        var keys = new[]
+        {
+            EnvKeys.TrustProxyHeaders,
+            EnvKeys.AllowedProxyIps,
+            EnvKeys.HeaderAuthEnabled,
+            EnvKeys.HeaderAuthTrustedProxies,
+            EnvKeys.HeaderAuthRequireHttps,
+            EnvKeys.HeaderAuthMapToFirstUser,
+        };
+        var previous = keys.ToDictionary(key => key, System.Environment.GetEnvironmentVariable);
+        SetupFileSystem();
+        var settings = new UserSettings();
+        SetupDependencies(builder => builder.RegisterInstance(settings).As<IUserSettings>());
+        var paths = Mock.Container.Resolve<IPathProvider>();
+        var file = Mock.Container.Resolve<IFile>();
+        var directory = Mock.Container.Resolve<IDirectory>();
+        directory.CreateDirectory(paths.ConfigDirectory);
+        file.WriteAllText(paths.ConfigFileLocation, UserSettingsSerializer.Serialize(new UserSettings()));
+        try
+        {
+            System.Environment.SetEnvironmentVariable(EnvKeys.TrustProxyHeaders, "true");
+            System.Environment.SetEnvironmentVariable(EnvKeys.AllowedProxyIps, "127.0.0.1, ::1, invalid");
+            System.Environment.SetEnvironmentVariable(EnvKeys.HeaderAuthEnabled, "true");
+            System.Environment.SetEnvironmentVariable(EnvKeys.HeaderAuthTrustedProxies, "127.0.0.1;::1");
+            System.Environment.SetEnvironmentVariable(EnvKeys.HeaderAuthRequireHttps, "false");
+            System.Environment.SetEnvironmentVariable(EnvKeys.HeaderAuthMapToFirstUser, "true");
+
+            // Act
+            var result = Sut.Setup();
+            Thread.Sleep(700);
+
+            // Assert
+            result.IsSuccess.ShouldBeTrue();
+            settings.NetworkSettings.TrustProxyHeaders.ShouldBeTrue();
+            settings.NetworkSettings.AllowedProxyIps.ShouldBe(["127.0.0.1", "::1"]);
+            settings.AuthenticationSettings.HeaderAuthentication.Enabled.ShouldBeTrue();
+            settings.AuthenticationSettings.HeaderAuthentication.TrustedProxies.ShouldBe(["127.0.0.1", "::1"]);
+            settings.AuthenticationSettings.HeaderAuthentication.RequireHttps.ShouldBeFalse();
+            settings.AuthenticationSettings.HeaderAuthentication.MapToFirstUser.ShouldBeTrue();
+
+            var persisted = UserSettingsSerializer.Deserialize(file.ReadAllText(paths.ConfigFileLocation));
+            persisted.NetworkSettings.TrustProxyHeaders.ShouldBeFalse();
+            persisted.AuthenticationSettings.HeaderAuthentication.Enabled.ShouldBeFalse();
+            persisted.AuthenticationSettings.HeaderAuthentication.MapToFirstUser.ShouldBeFalse();
+        }
+        finally
+        {
+            foreach (var (key, value) in previous)
+                System.Environment.SetEnvironmentVariable(key, value);
+        }
+    }
 }

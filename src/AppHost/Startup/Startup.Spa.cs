@@ -4,6 +4,8 @@ public static partial class Startup
 {
     internal static void UseProductionSpa(this IApplicationBuilder app)
     {
+        app.UseWhen(ShouldRewritePrefixHtml, branch => branch.UseMiddleware<ReaparrSpaPrefixResponseMiddleware>());
+
         var files = new StaticFileOptions
         {
             OnPrepareResponse = static response =>

@@ -10,6 +10,7 @@ namespace Reaparr.AppHost;
 // ReSharper disable once InconsistentNaming
 public static class INetworkSettingsExtensions
 {
+    internal const string OriginalRemoteIpItemKey = "Reaparr.OriginalRemoteIp";
     private static readonly Serilog.ILogger _log = LogFactory.Create(typeof(INetworkSettingsExtensions));
 
     /// <summary>
@@ -27,10 +28,21 @@ public static class INetworkSettingsExtensions
             _log.Here().Warning("Production environment with TrustProxyHeaders enabled but no AllowedProxyIps defined");
         }
 
+        // Capture the direct peer before forwarded headers replace RemoteIpAddress with the client IP.
+        app.Use(
+            async (context, next) =>
+            {
+                context.Items[OriginalRemoteIpItemKey] = context.Connection.RemoteIpAddress;
+                await next();
+            }
+        );
+
         // Build forwarding options from settings and register early in the pipeline.
         var forwardedHeadersOptions = networkSettings.BuildForwardedHeadersOptions();
         if (forwardedHeadersOptions.ForwardedHeaders != ForwardedHeaders.None)
             app.UseForwardedHeaders(forwardedHeadersOptions);
+
+        app.UseMiddleware<ReaparrPathBaseMiddleware>();
     }
 
     /// <summary>
@@ -45,9 +57,12 @@ public static class INetworkSettingsExtensions
         if (!networkSettings.TrustProxyHeaders)
             return options;
 
-        // Enable forwarded headers used by proxies to report client connection data.
+        // Enable forwarded headers used by proxies to report client connection data and the mounted path prefix.
         options.ForwardedHeaders =
-            ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
+            ForwardedHeaders.XForwardedFor
+            | ForwardedHeaders.XForwardedProto
+            | ForwardedHeaders.XForwardedHost
+            | ForwardedHeaders.XForwardedPrefix;
 
         // Limit to a single proxy hop to reduce header spoofing risk.
         options.ForwardLimit = 1;
@@ -57,6 +72,8 @@ public static class INetworkSettingsExtensions
 
         if (!string.IsNullOrWhiteSpace(networkSettings.ForwardedPathHeader))
             options.ForwardedPrefixHeaderName = networkSettings.ForwardedPathHeader;
+        else
+            options.ForwardedPrefixHeaderName = "X-Forwarded-Prefix";
 
         // Only clear defaults when an explicit allowlist is provided.
         if (networkSettings.AllowedProxyIps.Count == 0)

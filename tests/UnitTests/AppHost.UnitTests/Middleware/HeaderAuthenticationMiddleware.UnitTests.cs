@@ -1967,6 +1967,94 @@ public class HeaderAuthenticationMiddlewareUnitTests : BaseUnitTest<HeaderAuthen
 
     #region Helper Methods
 
+    [Test]
+    public async Task ShouldSignInFirstUser_WhenMapToFirstUserIsEnabled()
+    {
+        // Arrange
+        var context = CreateHttpContext();
+        context.Request.Headers[TEST_HEADER_NAME] = "home-assistant-user";
+        context.Connection.RemoteIpAddress = IPAddress.Parse("127.0.0.1");
+        var next = new Mock<RequestDelegate>();
+        next.Setup(x => x(context)).Returns(Task.CompletedTask).Verifiable(Times.Once());
+        var headerAuthSettings = new HeaderAuthenticationSettings
+        {
+            Enabled = true,
+            MappingType = HeaderMappingType.Username,
+            TrustedProxies = ["127.0.0.1"],
+            EnableLogging = false,
+            MaxHeaderLength = 256,
+            RequireHttps = false,
+            MapToFirstUser = true,
+        };
+        var testUser = CreateTestUser();
+        SetupAuthenticationSettings(headerAuthSettings);
+        Mock.Mock<IUserService>()
+            .Setup(x => x.GetFirstUserAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(testUser)
+            .Verifiable(Times.Once());
+        Mock.Mock<IUserService>()
+            .Setup(x => x.FindByNameAsync(It.IsAny<string>()))
+            .ReturnsAsync((AppUser?)null)
+            .Verifiable(Times.Never());
+
+        // Act
+        var sut = Mock.Create<HeaderAuthenticationMiddleware>(new TypedParameter(typeof(RequestDelegate), next.Object));
+        await InvokeWithIdentityServicesAsync(sut, context);
+
+        // Assert
+        next.Verify();
+        Mock.Mock<IUserService>().Verify();
+        Mock.Mock<IUserService>().Verify(x => x.FindByNameAsync(It.IsAny<string>()), Times.Never);
+        Mock.Mock<IIdentitySignInService>()
+            .Verify(
+                x =>
+                    x.SignInAsync(
+                        testUser,
+                        It.Is<IEnumerable<Claim>>(claims =>
+                            claims.Any(claim => claim.Type == "HeaderAuth" && claim.Value == "true")
+                        )
+                    ),
+                Times.Once()
+            );
+    }
+
+    [Test]
+    public async Task ShouldTrustOriginalPeer_WhenForwardedHeadersChangedRemoteIp()
+    {
+        // Arrange
+        var context = CreateHttpContext();
+        context.Request.Headers[TEST_HEADER_NAME] = TEST_USERNAME;
+        context.Connection.RemoteIpAddress = IPAddress.Parse("203.0.113.50");
+        context.Items[INetworkSettingsExtensions.OriginalRemoteIpItemKey] = IPAddress.Parse("127.0.0.1");
+        var next = new Mock<RequestDelegate>();
+        next.Setup(x => x(context)).Returns(Task.CompletedTask).Verifiable(Times.Once());
+        var headerAuthSettings = new HeaderAuthenticationSettings
+        {
+            Enabled = true,
+            MappingType = HeaderMappingType.Username,
+            TrustedProxies = ["127.0.0.1"],
+            EnableLogging = false,
+            MaxHeaderLength = 256,
+            RequireHttps = false,
+        };
+        var testUser = CreateTestUser();
+        SetupAuthenticationSettings(headerAuthSettings);
+        Mock.Mock<IUserService>()
+            .Setup(x => x.FindByNameAsync(TEST_USERNAME))
+            .ReturnsAsync(testUser)
+            .Verifiable(Times.Once());
+
+        // Act
+        var sut = Mock.Create<HeaderAuthenticationMiddleware>(new TypedParameter(typeof(RequestDelegate), next.Object));
+        await InvokeWithIdentityServicesAsync(sut, context);
+
+        // Assert
+        next.Verify();
+        Mock.Mock<IUserService>().Verify();
+        Mock.Mock<IIdentitySignInService>()
+            .Verify(x => x.SignInAsync(testUser, It.IsAny<IEnumerable<Claim>>()), Times.Once());
+    }
+
     private Task InvokeWithIdentityServicesAsync(HeaderAuthenticationMiddleware middleware, HttpContext context) =>
         middleware.InvokeAsync(context, Mock.Mock<IUserService>().Object, Mock.Mock<IIdentitySignInService>().Object);
 

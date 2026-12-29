@@ -80,7 +80,10 @@ public class INetworkSettingsExtensionsUnitTests : BaseUnitTest
 
         // Assert
         options.ForwardedHeaders.ShouldBe(
-            ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost
+            ForwardedHeaders.XForwardedFor
+                | ForwardedHeaders.XForwardedProto
+                | ForwardedHeaders.XForwardedHost
+                | ForwardedHeaders.XForwardedPrefix
         );
         options.ForwardLimit.ShouldBe(1);
         options
@@ -110,7 +113,10 @@ public class INetworkSettingsExtensionsUnitTests : BaseUnitTest
 
         // Assert
         options.ForwardedHeaders.ShouldBe(
-            ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost
+            ForwardedHeaders.XForwardedFor
+                | ForwardedHeaders.XForwardedProto
+                | ForwardedHeaders.XForwardedHost
+                | ForwardedHeaders.XForwardedPrefix
         );
         options.ForwardLimit.ShouldBe(1);
         options.KnownProxies.Select(ipAddress => ipAddress.ToString()).ShouldBe(["192.0.2.10"]);

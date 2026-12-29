@@ -94,11 +94,20 @@ public class ConfigManager : IConfigManager
                     _pathProvider.ConfigFileName,
                     _pathProvider.ConfigDirectory
                 );
-            return SaveConfig();
+            var saveResult = SaveConfig();
+            if (saveResult.IsFailed)
+                return saveResult;
+
+            ApplyEnvironmentOverrides();
+            return saveResult;
         }
 
         var loadResult = LoadConfig();
-        return loadResult.IsFailed ? loadResult : Result.Ok();
+        if (loadResult.IsFailed)
+            return loadResult;
+
+        ApplyEnvironmentOverrides();
+        return Result.Ok();
     }
 
     public virtual Result LoadConfig()
@@ -121,6 +130,7 @@ public class ConfigManager : IConfigManager
             var loadedSettings = UserSettingsSerializer.Deserialize(cleanedJson);
 
             SanitizeLoadedSettings(loadedSettings);
+            using var suppression = (_userSettings as UserSettings)?.SuppressNotifications();
             _userSettings.UpdateSettings(loadedSettings);
 
             return Result.Ok().WithSuccess("UserSettings were loaded successfully!").LogInformation();

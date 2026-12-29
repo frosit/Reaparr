@@ -60,8 +60,8 @@ public static partial class Startup
             app.MapOpenApi().AllowAnonymous();
             app.UseSwaggerUI(options =>
             {
-                options.SwaggerEndpoint("/openapi/internal.json", "Internal API");
-                options.SwaggerEndpoint("/openapi/public.json", "Public API");
+                options.SwaggerEndpoint("../openapi/internal.json", "Internal API");
+                options.SwaggerEndpoint("../openapi/public.json", "Public API");
             });
         }
 

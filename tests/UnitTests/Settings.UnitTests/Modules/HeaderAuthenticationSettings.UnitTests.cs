@@ -18,6 +18,7 @@ public class HeaderAuthenticationSettingsUnitTests : BaseUnitTest
         settings.EnableLogging.ShouldBeTrue();
         settings.MaxHeaderLength.ShouldBe(256);
         settings.RequireHttps.ShouldBeTrue();
+        settings.MapToFirstUser.ShouldBeFalse();
     }
 
     [Test]

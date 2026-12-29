@@ -262,6 +262,7 @@ public static partial class Startup
         services.AddAuthenticationCookie(validFor: TimeSpan.FromHours(6), c =>
         {
             c.Cookie.Name = DefaultUserAppCredentials.DefaultCookieName;
+            c.Cookie.Path = "/";
             c.LoginPath = ApiRoutes.LoginEndpoint;
             c.LogoutPath = ApiRoutes.LogOutEndpoint;
             c.SlidingExpiration = true;

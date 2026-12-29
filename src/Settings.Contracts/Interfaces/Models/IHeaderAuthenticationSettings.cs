@@ -34,6 +34,11 @@ public interface IHeaderAuthenticationSettings
     /// Whether to require HTTPS for header-based authentication
     /// </summary>
     bool RequireHttps { get; set; }
+
+    /// <summary>
+    /// When true, any trusted-proxy header signs in the first existing Reaparr user instead of matching the header value.
+    /// </summary>
+    bool MapToFirstUser { get; set; }
 }
 
 /// <summary>

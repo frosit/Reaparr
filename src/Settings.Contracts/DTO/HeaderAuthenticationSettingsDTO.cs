@@ -49,4 +49,9 @@ public record HeaderAuthenticationSettingsDTO : IHeaderAuthenticationSettings
     /// Whether to require HTTPS for header-based authentication
     /// </summary>
     public bool RequireHttps { get; set; } = true;
+
+    /// <summary>
+    /// When true, any trusted-proxy header signs in the first existing Reaparr user instead of matching the header value.
+    /// </summary>
+    public bool MapToFirstUser { get; set; }
 }

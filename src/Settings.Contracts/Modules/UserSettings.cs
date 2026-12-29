@@ -73,6 +73,7 @@ public class UserSettings : IUserSettings
     }
 
     private readonly Subject<UserSettings> _settingsUpdated = new();
+    private int _suppressNotifications;
 
     private GeneralSettingsModule _generalSettings = GeneralSettingsModule.Create();
     private ConfirmationSettingsModule _confirmationSettings = ConfirmationSettingsModule.Create();
@@ -94,20 +95,48 @@ public class UserSettings : IUserSettings
         // Alert of any changes
         Observable
             .Merge(
-                ConfirmationSettings.HasChanged.Select(_ => 1),
-                DateTimeSettings.HasChanged.Select(_ => 1),
-                DisplaySettings.HasChanged.Select(_ => 1),
-                DownloadManagerSettings.HasChanged.Select(_ => 1),
-                GeneralSettings.HasChanged.Select(_ => 1),
-                DebugSettings.HasChanged.Select(_ => 1),
-                LanguageSettings.HasChanged.Select(_ => 1),
-                ServerSettings.HasChanged.Select(_ => 1),
-                NetworkSettings.HasChanged.Select(_ => 1),
-                AuthenticationSettings.HasChanged.Select(_ => 1),
-                IntegrationsSettings.HasChanged.Select(_ => 1)
+                ConfirmationSettings.HasChanged.Skip(1).Select(_ => 1),
+                DateTimeSettings.HasChanged.Skip(1).Select(_ => 1),
+                DisplaySettings.HasChanged.Skip(1).Select(_ => 1),
+                DownloadManagerSettings.HasChanged.Skip(1).Select(_ => 1),
+                GeneralSettings.HasChanged.Skip(1).Select(_ => 1),
+                DebugSettings.HasChanged.Skip(1).Select(_ => 1),
+                LanguageSettings.HasChanged.Skip(1).Select(_ => 1),
+                ServerSettings.HasChanged.Skip(1).Select(_ => 1),
+                NetworkSettings.HasChanged.Skip(1).Select(_ => 1),
+                AuthenticationSettings.HasChanged.Skip(1).Select(_ => 1),
+                IntegrationsSettings.HasChanged.Skip(1).Select(_ => 1)
             )
+            .Where(_ => Volatile.Read(ref _suppressNotifications) == 0)
             .Throttle(TimeSpan.FromMilliseconds(500))
             .Subscribe(_ => _settingsUpdated.OnNext(this));
+    }
+
+    /// <summary>
+    /// Suppresses SettingsUpdated notifications while the returned scope is active.
+    /// Used for loading persisted settings and applying runtime-only environment overrides.
+    /// </summary>
+    public IDisposable SuppressNotifications()
+    {
+        Interlocked.Increment(ref _suppressNotifications);
+        return new NotificationSuppression(this);
+    }
+
+    private sealed class NotificationSuppression : IDisposable
+    {
+        private UserSettings? _owner;
+
+        public NotificationSuppression(UserSettings owner)
+        {
+            _owner = owner;
+        }
+
+        public void Dispose()
+        {
+            var owner = Interlocked.Exchange(ref _owner, null);
+            if (owner is not null)
+                Interlocked.Decrement(ref owner._suppressNotifications);
+        }
     }
 
     [JsonIgnore]

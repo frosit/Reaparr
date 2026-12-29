@@ -63,6 +63,15 @@ public record HeaderAuthenticationSettings
     } = true;
 
     /// <summary>
+    /// When true, any trusted-proxy header signs in the first existing Reaparr user instead of matching the header value.
+    /// </summary>
+    public bool MapToFirstUser
+    {
+        get;
+        set => SetProperty(ref field, value);
+    }
+
+    /// <summary>
     /// Creates a new instance with default values
     /// </summary>
     public static HeaderAuthenticationSettings Create() =>
@@ -74,6 +83,7 @@ public record HeaderAuthenticationSettings
             EnableLogging = true,
             MaxHeaderLength = 256,
             RequireHttps = true,
+            MapToFirstUser = false,
         };
 
     /// <summary>

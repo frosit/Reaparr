@@ -35,6 +35,9 @@ internal sealed class AppCommandLineOptions
     public static Result<AppCommandLineOptions> Parse(IReadOnlyList<string> args)
     {
         var options = new AppCommandLineOptions();
+        var hasHostArguments = args.Any(argument =>
+            argument.StartsWith("--contentroot", StringComparison.OrdinalIgnoreCase)
+        );
         for (var index = 0; index < args.Count; index++)
         {
             var argument = args[index];
@@ -62,6 +65,16 @@ internal sealed class AppCommandLineOptions
                 );
 
             var (name, inlineValue) = SplitOption(argument);
+            if (IsHostPassThroughOption(name))
+            {
+                options.RemainingArguments.Add(argument);
+                if (inlineValue is null && index + 1 < args.Count)
+                {
+                    index++;
+                    options.RemainingArguments.Add(args[index]);
+                }
+                continue;
+            }
             if (
                 name
                 is "--web"
@@ -191,6 +204,17 @@ internal sealed class AppCommandLineOptions
                         return envResult;
                     break;
                 default:
+                    if (hasHostArguments)
+                    {
+                        options.RemainingArguments.Add(argument);
+                        if (inlineValue is null && index + 1 < args.Count)
+                        {
+                            index++;
+                            options.RemainingArguments.Add(args[index]);
+                        }
+                        break;
+                    }
+
                     return Result.Fail<AppCommandLineOptions>(
                         $"Unknown option '{name}'. Use --help to list supported options."
                     );
@@ -306,6 +330,20 @@ internal sealed class AppCommandLineOptions
 
         return key.All(character => char.IsAsciiLetterOrDigit(character) || character == '_');
     }
+
+    private static bool IsHostPassThroughOption(string name) =>
+        name
+            is "--contentroot"
+                or "--applicationname"
+                or "--webroot"
+                or "--startupassembly"
+                or "--hostingstartupassemblies"
+                or "--hostingstartupexcludeassemblies"
+                or "--detailederrors"
+                or "--capturestartuperrors"
+                or "--preventhostingstartup"
+                or "--suppressstatusmessages"
+                or "--shutdowntimeoutseconds";
 
     private static bool IsKnownLogLevel(string value)
     {

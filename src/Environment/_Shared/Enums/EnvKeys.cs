@@ -170,4 +170,39 @@ public static class EnvKeys
     /// Supplies the build-time ingestion origin so release artifacts share one telemetry destination; it is not a runtime override.
     /// </summary>
     public const string TelemetryHost = "TELEMETRY_HOST";
+
+    /// <summary>
+    /// Enables trusted proxy header handling from the dedicated reverse proxy without editing persisted network settings.
+    /// </summary>
+    public const string TrustProxyHeaders = "REAPARR_TRUST_PROXY_HEADERS";
+
+    /// <summary>
+    /// Comma- or semicolon-separated trusted proxy IP/CIDR allowlist applied to network settings at runtime.
+    /// </summary>
+    public const string AllowedProxyIps = "REAPARR_ALLOWED_PROXY_IPS";
+
+    /// <summary>
+    /// Optional manual base path prefix for reverse-proxy hosting applied to network settings at runtime.
+    /// </summary>
+    public const string BasePath = "REAPARR_BASE_PATH";
+
+    /// <summary>
+    /// Enables trusted-proxy header authentication without requiring a persisted authentication settings edit.
+    /// </summary>
+    public const string HeaderAuthEnabled = "REAPARR_HEADER_AUTH_ENABLED";
+
+    /// <summary>
+    /// Comma- or semicolon-separated trusted proxy IP/CIDR allowlist for header authentication at runtime.
+    /// </summary>
+    public const string HeaderAuthTrustedProxies = "REAPARR_HEADER_AUTH_TRUSTED_PROXIES";
+
+    /// <summary>
+    /// Overrides the header authentication HTTPS requirement at runtime.
+    /// </summary>
+    public const string HeaderAuthRequireHttps = "REAPARR_HEADER_AUTH_REQUIRE_HTTPS";
+
+    /// <summary>
+    /// Maps any valid trusted header to the first existing application user (used for single-user ingress deployments).
+    /// </summary>
+    public const string HeaderAuthMapToFirstUser = "REAPARR_HEADER_AUTH_MAP_TO_FIRST_USER";
 }

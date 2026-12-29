@@ -96,6 +96,8 @@ public class ConfigManagerResetConfigUnitTests : BaseUnitTest<ConfigManager>
     {
         // Arrange
         SetupFileSystem();
+        var settings = new UserSettings();
+        SetupDependencies(builder => builder.RegisterInstance(settings).As<IUserSettings>());
         var paths = Mock.Container.Resolve<IPathProvider>();
         var fileSystem = Mock.Container.Resolve<IFileSystem>();
         fileSystem.Directory.CreateDirectory(paths.ConfigDirectory);

@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.SpaServices.StaticFiles;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
+using Reaparr.Settings.Contracts;
 
 namespace Reaparr.AppHost.UnitTests;
 
@@ -81,5 +82,74 @@ public class StartupSpaUnitTests
             missing.StatusCode.ShouldBe(HttpStatusCode.NotFound);
             (missing.Content.Headers.ContentType?.MediaType).ShouldNotBe("text/html");
         }
+    }
+
+    [Test]
+    public async Task ShouldServeSpaAndAssetsUnderTrustedPrefixAndRewriteHtml()
+    {
+        static IFileInfo CreateFile(string name, string content)
+        {
+            var bytes = Encoding.UTF8.GetBytes(content);
+            var file = new Mock<IFileInfo>();
+            file.SetupGet(x => x.Name).Returns(name);
+            file.SetupGet(x => x.Exists).Returns(true);
+            file.SetupGet(x => x.Length).Returns(bytes.Length);
+            file.SetupGet(x => x.LastModified).Returns(DateTimeOffset.UnixEpoch);
+            file.Setup(x => x.CreateReadStream()).Returns(() => new MemoryStream(bytes, writable: false));
+            return file.Object;
+        }
+
+        const string prefix = "/api/hassio_ingress/token";
+        const string page =
+            "<html><head><base href=\"/\"><link href=\"/_nuxt/entry.css\"></head><body><script>window.__NUXT__.config={public:{posthog:{host:\"/e\"}},app:{baseURL:\"/\",buildAssetsDir:\"/_nuxt/\"}}</script></body></html>";
+        const string script = "export const current = true;";
+        var files = new Mock<IFileProvider>();
+        files.Setup(x => x.GetFileInfo(It.IsAny<string>())).Returns(new NotFoundFileInfo("missing"));
+        files.Setup(x => x.GetFileInfo("/index.html")).Returns(CreateFile("index.html", page));
+        files.Setup(x => x.GetFileInfo("/_nuxt/current.js")).Returns(CreateFile("current.js", script));
+        var networkSettings = NetworkSettingsModule.Create();
+        networkSettings.TrustProxyHeaders = true;
+        networkSettings.AllowedProxyIps = ["127.0.0.1"];
+
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseTestServer();
+        builder.Services.AddSingleton<INetworkSettings>(networkSettings);
+        builder.Services.AddSingleton(Mock.Of<ISpaStaticFileProvider>(x => x.FileProvider == files.Object));
+        await using var app = builder.Build();
+        app.Use(
+            async (context, next) =>
+            {
+                context.Items[INetworkSettingsExtensions.OriginalRemoteIpItemKey] = IPAddress.Loopback;
+                await next();
+            }
+        );
+        app.UseMiddleware<ReaparrPathBaseMiddleware>();
+        app.UseRouting();
+        app.UseProductionSpa();
+        await app.StartAsync();
+        using var client = app.GetTestClient();
+        using var navigationRequest = new HttpRequestMessage(HttpMethod.Get, $"{prefix}/settings/advanced");
+        navigationRequest.Headers.Add("X-Forwarded-Prefix", prefix);
+        using var assetRequest = new HttpRequestMessage(HttpMethod.Get, $"{prefix}/_nuxt/current.js");
+        assetRequest.Headers.Add("X-Forwarded-Prefix", prefix);
+
+        // Act
+        using var navigation = await client.SendAsync(navigationRequest);
+        using var asset = await client.SendAsync(assetRequest);
+        using var root = await client.GetAsync("/");
+
+        // Assert
+        navigation.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var html = await navigation.Content.ReadAsStringAsync();
+        html.ShouldContain($"<base href=\"{prefix}/\">");
+        html.ShouldContain($"href=\"{prefix}/_nuxt/entry.css\"");
+        html.ShouldContain($"app:{{baseURL:\"{prefix}/\"");
+        html.ShouldContain("buildAssetsDir:\"/_nuxt/\"");
+        html.ShouldContain($"window.__REAPARR_BASE_PATH__=\"{prefix}\"");
+
+        asset.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await asset.Content.ReadAsStringAsync()).ShouldBe(script);
+        root.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await root.Content.ReadAsStringAsync()).ShouldBe(page);
     }
 }

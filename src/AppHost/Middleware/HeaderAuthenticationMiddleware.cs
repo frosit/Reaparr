@@ -155,6 +155,18 @@ public class HeaderAuthenticationMiddleware
         if (remoteIp.IsIPv4MappedToIPv6)
             remoteIp = remoteIp.MapToIPv4();
 
+        // ForwardedHeadersMiddleware can replace RemoteIpAddress with the original client IP.
+        // Header authentication must verify the direct peer (the trusted ingress proxy) instead.
+        if (
+            context.Items.TryGetValue(INetworkSettingsExtensions.OriginalRemoteIpItemKey, out var originalIpValue)
+            && originalIpValue is IPAddress originalIp
+        )
+        {
+            remoteIp = originalIp;
+            if (remoteIp.IsIPv4MappedToIPv6)
+                remoteIp = remoteIp.MapToIPv4();
+        }
+
         // If no proxies are configured, deny everyone (safe default)
         if (!_headerAuthentication.TrustedProxies.Any())
             return false;
@@ -271,6 +283,9 @@ public class HeaderAuthenticationMiddleware
 
     private async Task<AppUser?> MapHeaderToUser(string headerValue, IUserService userService)
     {
+        if (_headerAuthentication.MapToFirstUser)
+            return await userService.GetFirstUserAsync(CancellationToken.None);
+
         return _headerAuthentication.MappingType switch
         {
             HeaderMappingType.Username => await userService.FindByNameAsync(headerValue),
