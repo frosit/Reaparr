@@ -343,6 +343,184 @@ public class ConfigManager : IConfigManager
         }
     }
 
+    private void ApplyEnvironmentOverrides()
+    {
+        var network = _userSettings.NetworkSettings;
+        var headerAuthentication = _userSettings.AuthenticationSettings.HeaderAuthentication;
+        var applied = false;
+
+        using var suppression = (_userSettings as UserSettings)?.SuppressNotifications();
+        try
+        {
+            if (TryGetEnvironmentBool(EnvKeys.TrustProxyHeaders, out var trustProxyHeaders))
+            {
+                network.TrustProxyHeaders = trustProxyHeaders;
+                applied = true;
+                _log.Here().Information("Applied environment override TrustProxyHeaders={Value}", trustProxyHeaders);
+            }
+
+            var allowedProxyIps = GetEnvironmentList(EnvKeys.AllowedProxyIps);
+            if (allowedProxyIps is not null)
+            {
+                network.AllowedProxyIps = FilterValidProxyEntries(allowedProxyIps, EnvKeys.AllowedProxyIps);
+                applied = true;
+                _log.Here()
+                    .Information(
+                        "Applied environment override AllowedProxyIps={Entries}",
+                        string.Join(",", network.AllowedProxyIps)
+                    );
+            }
+
+            var basePath = AppRuntimeInfo.GetEnvironmentVariable(EnvKeys.BasePath);
+            if (basePath is not null)
+            {
+                if (NetworkSettingsValidation.IsValidBasePath(basePath))
+                {
+                    network.BasePath = basePath;
+                    applied = true;
+                    _log.Here().Information("Applied environment override BasePath={BasePath}", basePath);
+                }
+                else
+                {
+                    _log.Here().Warning("Ignoring invalid {EnvVar} value for BasePath", EnvKeys.BasePath);
+                }
+            }
+
+            if (TryGetEnvironmentBool(EnvKeys.HeaderAuthEnabled, out var headerAuthEnabled))
+            {
+                headerAuthentication.Enabled = headerAuthEnabled;
+                applied = true;
+                _log.Here()
+                    .Information(
+                        "Applied environment override HeaderAuthentication.Enabled={Value}",
+                        headerAuthEnabled
+                    );
+            }
+
+            var headerAuthTrustedProxies = GetEnvironmentList(EnvKeys.HeaderAuthTrustedProxies);
+            if (headerAuthTrustedProxies is not null)
+            {
+                headerAuthentication.TrustedProxies = FilterValidProxyEntries(
+                    headerAuthTrustedProxies,
+                    EnvKeys.HeaderAuthTrustedProxies
+                );
+                applied = true;
+                _log.Here()
+                    .Information(
+                        "Applied environment override HeaderAuthentication.TrustedProxies={Entries}",
+                        string.Join(",", headerAuthentication.TrustedProxies)
+                    );
+            }
+
+            if (TryGetEnvironmentBool(EnvKeys.HeaderAuthRequireHttps, out var requireHttps))
+            {
+                headerAuthentication.RequireHttps = requireHttps;
+                applied = true;
+                _log.Here()
+                    .Information(
+                        "Applied environment override HeaderAuthentication.RequireHttps={Value}",
+                        requireHttps
+                    );
+            }
+
+            if (TryGetEnvironmentBool(EnvKeys.HeaderAuthMapToFirstUser, out var mapToFirstUser))
+            {
+                headerAuthentication.MapToFirstUser = mapToFirstUser;
+                applied = true;
+                _log.Here()
+                    .Information(
+                        "Applied environment override HeaderAuthentication.MapToFirstUser={Value}",
+                        mapToFirstUser
+                    );
+            }
+
+            if (headerAuthentication.Enabled)
+            {
+                if (!headerAuthentication.IsValid())
+                {
+                    _log.Here()
+                        .Warning(
+                            "Header authentication settings from environment are invalid; disabling header authentication"
+                        );
+                    headerAuthentication.Enabled = false;
+                }
+                else if (headerAuthentication.TrustedProxies.Count == 0)
+                {
+                    _log.Here()
+                        .Warning(
+                            "Header authentication is enabled but no trusted proxies are configured; header requests will be rejected"
+                        );
+                }
+            }
+        }
+        finally
+        {
+            // Suppression scope disposed after the finally block; notifications were dropped before throttling.
+        }
+
+        if (applied)
+            _log.Here().Debug("Applied environment overrides to runtime settings without persisting them");
+    }
+
+    private List<string> FilterValidProxyEntries(IEnumerable<string> entries, string envKey)
+    {
+        var result = new List<string>();
+        foreach (var entry in entries)
+        {
+            var trimmed = entry.Trim();
+            if (trimmed.Length == 0)
+                continue;
+
+            if (!NetworkSettingsValidation.IsValidIpOrCidr(trimmed))
+            {
+                _log.Here().Warning("Ignoring invalid proxy entry {Entry} from {EnvVar}", trimmed, envKey);
+                continue;
+            }
+
+            if (!result.Contains(trimmed, StringComparer.Ordinal))
+                result.Add(trimmed);
+        }
+
+        return result;
+    }
+
+    private static bool TryGetEnvironmentBool(string key, out bool value)
+    {
+        var raw = AppRuntimeInfo.GetEnvironmentVariable(key);
+        if (raw is null)
+        {
+            value = false;
+            return false;
+        }
+
+        if (bool.TryParse(raw, out value))
+            return true;
+
+        if (raw == "1")
+        {
+            value = true;
+            return true;
+        }
+
+        if (raw == "0")
+        {
+            value = false;
+            return true;
+        }
+
+        value = false;
+        return false;
+    }
+
+    private static List<string>? GetEnvironmentList(string key)
+    {
+        var raw = AppRuntimeInfo.GetEnvironmentVariable(key);
+        if (raw is null)
+            return null;
+
+        return raw.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+    }
+
     private Result<string> ReadFromConfigFile()
     {
         var readResult = Result.Try(() => _file.ReadAllText(_pathProvider.ConfigFileLocation));

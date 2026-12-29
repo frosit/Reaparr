@@ -35,4 +35,28 @@ public static partial class Startup
                 })
         );
     }
+
+    private static bool ShouldRewritePrefixHtml(HttpContext context)
+    {
+        if (
+            !context.Request.PathBase.HasValue
+            || !HttpMethods.IsGet(context.Request.Method)
+            || context.WebSockets.IsWebSocketRequest
+        )
+            return false;
+
+        var path = context.Request.Path;
+        if (
+            path.StartsWithSegments("/api")
+            || path.StartsWithSegments("/e")
+            || path.StartsWithSegments("/progress")
+            || path.StartsWithSegments("/download")
+            || path.StartsWithSegments("/notifications")
+            || path.StartsWithSegments("/logs")
+        )
+            return false;
+
+        var value = path.Value ?? "/";
+        return value == "/" || value.EndsWith(".html", StringComparison.OrdinalIgnoreCase) || !Path.HasExtension(value);
+    }
 }
