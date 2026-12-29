@@ -65,7 +65,7 @@ public class ConfigManagerResetConfigUnitTests : BaseUnitTest<ConfigManager>
             file.Setup(x => x.ReadAllText(paths.ConfigFileLocation)).Throws(new IOException("Config cannot be read"));
         else
             file.Setup(x => x.ReadAllText(paths.ConfigFileLocation)).Returns(originalContents);
-        file.Setup(x => x.WriteAllText(paths.ConfigFileLocation, It.IsAny<string>())).Throws(writeFailure);
+        file.Setup(x => x.WriteAllText(paths.ConfigFileLocation + ".tmp", It.IsAny<string>())).Throws(writeFailure);
         var manager = new ConfigManager(
             Log,
             paths,

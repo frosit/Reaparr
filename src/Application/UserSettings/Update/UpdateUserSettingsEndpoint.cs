@@ -31,6 +31,8 @@ public class UpdateUserSettingsEndpointRequestValidator : Validator<UpdateUserSe
                     .NotNull()
                     .DependentRules(() =>
                     {
+                        RuleFor(x => x.SettingsModelDto!.DownloadManagerSettings.DownloadSegments)
+                            .InclusiveBetween(1, 64);
                         RuleFor(x => x.SettingsModelDto!.DownloadManagerSettings.DownloadSchedule)
                             .NotNull()
                             .DependentRules(() =>
@@ -54,7 +56,31 @@ public class UpdateUserSettingsEndpointRequestValidator : Validator<UpdateUserSe
                             .Must(server => ServerDownloadSchedule.IsValid(server.DownloadSchedule))
                             .WithMessage("Invalid server download change point or limit.");
                     });
-                RuleFor(x => x.SettingsModelDto!.NetworkSettings).NotNull();
+                RuleFor(x => x.SettingsModelDto!.NetworkSettings)
+                    .NotNull()
+                    .DependentRules(() =>
+                    {
+                        RuleFor(x => x.SettingsModelDto!.NetworkSettings.ReverseProxyUrl)
+                            .Must(NetworkSettingsValidation.IsValidReverseProxyUrl)
+                            .WithMessage("ReverseProxyUrl must be empty or an absolute HTTP(S) URL.");
+                        RuleFor(x => x.SettingsModelDto!.NetworkSettings.BasePath)
+                            .Must(NetworkSettingsValidation.IsValidBasePath)
+                            .WithMessage("BasePath must be empty or a single rooted path starting with '/'.");
+                        RuleFor(x => x.SettingsModelDto!.NetworkSettings.ForwardedHostHeader)
+                            .Must(NetworkSettingsValidation.IsValidHeaderName)
+                            .WithMessage("ForwardedHostHeader must be a valid HTTP header name.");
+                        RuleFor(x => x.SettingsModelDto!.NetworkSettings.ForwardedPathHeader)
+                            .Must(NetworkSettingsValidation.IsValidHeaderName)
+                            .WithMessage("ForwardedPathHeader must be a valid HTTP header name.");
+                        RuleFor(x => x.SettingsModelDto!.NetworkSettings.AllowedProxyIps)
+                            .NotNull()
+                            .DependentRules(() =>
+                            {
+                                RuleForEach(x => x.SettingsModelDto!.NetworkSettings.AllowedProxyIps)
+                                    .Must(NetworkSettingsValidation.IsValidIpOrCidr)
+                                    .WithMessage("AllowedProxyIps entries must be valid IP addresses or CIDR ranges.");
+                            });
+                    });
             });
     }
 }

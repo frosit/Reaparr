@@ -223,7 +223,7 @@ public class ConfigManagerSaveConfigUnitTests : BaseUnitTest<ConfigManager>
         var fileSystem = Mock.Container.Resolve<IFileSystem>();
         var configPath = Mock.Container.Resolve<IPathProvider>().ConfigFileLocation;
         fileSystem.File.ReadAllText(configPath).ShouldBe(previousJson);
-        file.Setup(x => x.WriteAllText(configPath, writeJson))
+        file.Setup(x => x.WriteAllText(configPath + ".tmp", writeJson))
             .Throws(new IOException("Config write denied"))
             .Verifiable(Times.Once());
 

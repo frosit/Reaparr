@@ -86,7 +86,7 @@ public record NetworkSettingsModule
             {
                 Scheme = "http",
                 Host = "localhost",
-                Port = 5000,
+                Port = new AppRuntimeInfo().AppPort,
             }
                 .Uri
                 .AbsoluteUri;

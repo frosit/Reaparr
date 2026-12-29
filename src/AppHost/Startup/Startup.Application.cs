@@ -78,7 +78,16 @@ public static partial class Startup
         // This must run after UseAuthentication() (so auth middleware does not overwrite it)
         // and before UseAuthorization() (so authorization checks use the synthetic principal).
         if (appRuntimeInfo.IsAuthenticationDisabled)
-            app.UseMiddleware<DisableAuthenticationMiddleware>();
+        {
+            if (env.IsDevelopment())
+                app.UseMiddleware<DisableAuthenticationMiddleware>();
+            else
+                _log.Here()
+                    .Warning(
+                        "Ignoring {EnvVar} outside the Development environment; authentication remains enforced",
+                        EnvKeys.DisableAuthentication
+                    );
+        }
 
         app.UseAuthorization();
 

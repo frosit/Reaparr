@@ -138,6 +138,11 @@ public interface IAppRuntimeInfo
     bool IsDesktopEmbeddedDisabled { get; }
 
     /// <summary>
+    /// Returns true when a desktop build should run as a plain web server without opening a window or browser.
+    /// </summary>
+    bool IsDesktopWebMode { get; }
+
+    /// <summary>
     /// Returns true if the DOTNET_ENVIRONMENT is set to Development.
     /// </summary>
     bool IsDevelopmentEnvironment { get; }

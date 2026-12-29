@@ -46,13 +46,14 @@ public class PathProvider : IPathProvider
             if (downloadsPath is not null)
                 return downloadsPath;
 
+            var dataPath = _appRuntimeInfo.DataPath;
+            if (dataPath is not null)
+                return Path.Combine(dataPath, IPathProvider.DefaultDownloadsFolderName);
+
             if (_appBuildInfo.IsDockerMode)
                 return Path.Combine("/", IPathProvider.DefaultDownloadsFolderName);
 
-            if (_appBuildInfo.IsDesktopMode)
-                return Path.Combine(DataDirectory, IPathProvider.DefaultDownloadsFolderName);
-
-            throw new PlatformNotSupportedException($"Platform: {_appBuildInfo.CurrentOS} is not supported");
+            return Path.Combine(DataDirectory, IPathProvider.DefaultDownloadsFolderName);
         }
     }
 
@@ -72,10 +73,7 @@ public class PathProvider : IPathProvider
             if (_appBuildInfo.IsDockerMode)
                 return Path.Combine("/", IPathProvider.DefaultMovieFolderName);
 
-            if (_appBuildInfo.IsDesktopMode)
-                return Path.Combine(DataDirectory, IPathProvider.DefaultMovieFolderName);
-
-            throw new PlatformNotSupportedException($"Platform: {_appBuildInfo.CurrentOS} is not supported");
+            return Path.Combine(DataDirectory, IPathProvider.DefaultMovieFolderName);
         }
     }
 
@@ -95,10 +93,7 @@ public class PathProvider : IPathProvider
             if (_appBuildInfo.IsDockerMode)
                 return Path.Combine("/", IPathProvider.DefaultTvShowsFolderName);
 
-            if (_appBuildInfo.IsDesktopMode)
-                return Path.Combine(DataDirectory, IPathProvider.DefaultTvShowsFolderName);
-
-            throw new PlatformNotSupportedException($"Platform: {_appBuildInfo.CurrentOS} is not supported");
+            return Path.Combine(DataDirectory, IPathProvider.DefaultTvShowsFolderName);
         }
     }
 
@@ -118,10 +113,7 @@ public class PathProvider : IPathProvider
             if (_appBuildInfo.IsDockerMode)
                 return Path.Combine("/", IPathProvider.DefaultMusicFolderName);
 
-            if (_appBuildInfo.IsDesktopMode)
-                return Path.Combine(DataDirectory, IPathProvider.DefaultMusicFolderName);
-
-            throw new PlatformNotSupportedException($"Platform: {_appBuildInfo.CurrentOS} is not supported");
+            return Path.Combine(DataDirectory, IPathProvider.DefaultMusicFolderName);
         }
     }
 
@@ -141,10 +133,7 @@ public class PathProvider : IPathProvider
             if (_appBuildInfo.IsDockerMode)
                 return Path.Combine("/", IPathProvider.DefaultPhotosFolderName);
 
-            if (_appBuildInfo.IsDesktopMode)
-                return Path.Combine(DataDirectory, IPathProvider.DefaultPhotosFolderName);
-
-            throw new PlatformNotSupportedException($"Platform: {_appBuildInfo.CurrentOS} is not supported");
+            return Path.Combine(DataDirectory, IPathProvider.DefaultPhotosFolderName);
         }
     }
 
@@ -164,10 +153,7 @@ public class PathProvider : IPathProvider
             if (_appBuildInfo.IsDockerMode)
                 return Path.Combine("/", IPathProvider.DefaultOtherFolderName);
 
-            if (_appBuildInfo.IsDesktopMode)
-                return Path.Combine(DataDirectory, IPathProvider.DefaultOtherFolderName);
-
-            throw new PlatformNotSupportedException($"Platform: {_appBuildInfo.CurrentOS} is not supported");
+            return Path.Combine(DataDirectory, IPathProvider.DefaultOtherFolderName);
         }
     }
 
@@ -187,10 +173,7 @@ public class PathProvider : IPathProvider
             if (_appBuildInfo.IsDockerMode)
                 return Path.Combine("/", IPathProvider.DefaultGamesFolderName);
 
-            if (_appBuildInfo.IsDesktopMode)
-                return Path.Combine(DataDirectory, IPathProvider.DefaultGamesFolderName);
-
-            throw new PlatformNotSupportedException($"Platform: {_appBuildInfo.CurrentOS} is not supported");
+            return Path.Combine(DataDirectory, IPathProvider.DefaultGamesFolderName);
         }
     }
 
@@ -206,10 +189,7 @@ public class PathProvider : IPathProvider
             if (_appBuildInfo.IsDockerMode)
                 return Path.Combine("/", IPathProvider.DefaultConfigFolderName);
 
-            if (_appBuildInfo.IsDesktopMode)
-                return Path.Combine(BaseDirectory.ConfigHome, IPathProvider.DefaultReaparrFolderName);
-
-            throw new PlatformNotSupportedException($"Platform: {_appBuildInfo.CurrentOS} is not supported");
+            return Path.Combine(GetDesktopConfigHome(), IPathProvider.DefaultReaparrFolderName);
         }
     }
 
@@ -248,11 +228,42 @@ public class PathProvider : IPathProvider
             if (_appBuildInfo.IsDockerMode)
                 return "/";
 
-            if (_appBuildInfo.IsDesktopMode)
-                return Path.Combine(UserDirectory.DownloadDir, IPathProvider.DefaultReaparrFolderName);
-
-            throw new PlatformNotSupportedException($"Platform: {_appBuildInfo.CurrentOS} is not supported");
+            return Path.Combine(GetDesktopDownloadDirectory(), IPathProvider.DefaultReaparrFolderName);
         }
+    }
+
+    private static string GetDesktopConfigHome()
+    {
+        var configHome = BaseDirectory.ConfigHome;
+        if (!string.IsNullOrWhiteSpace(configHome) && Path.IsPathRooted(configHome))
+            return configHome;
+
+        var localApplicationData = System.Environment.GetFolderPath(
+            System.Environment.SpecialFolder.LocalApplicationData
+        );
+        if (!string.IsNullOrWhiteSpace(localApplicationData))
+            return localApplicationData;
+
+        return System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData);
+    }
+
+    private static string GetDesktopDownloadDirectory()
+    {
+        var downloadDirectory = UserDirectory.DownloadDir;
+        if (!string.IsNullOrWhiteSpace(downloadDirectory) && Path.IsPathRooted(downloadDirectory))
+            return downloadDirectory;
+
+        var userProfile = System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile);
+        if (!string.IsNullOrWhiteSpace(userProfile))
+            return Path.Combine(userProfile, "Downloads");
+
+        var localApplicationData = System.Environment.GetFolderPath(
+            System.Environment.SpecialFolder.LocalApplicationData
+        );
+        if (!string.IsNullOrWhiteSpace(localApplicationData))
+            return Path.Combine(localApplicationData, "Downloads");
+
+        return Path.Combine(Path.GetTempPath(), "Downloads");
     }
 
     #endregion

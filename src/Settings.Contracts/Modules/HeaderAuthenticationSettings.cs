@@ -1,5 +1,3 @@
-using System.Net;
-
 namespace Reaparr.Settings.Contracts;
 
 /// <summary>
@@ -86,43 +84,15 @@ public record HeaderAuthenticationSettings
         if (!Enabled)
             return true;
 
-        if (MaxHeaderLength <= 0)
+        if (MaxHeaderLength <= 0 || !Enum.IsDefined(MappingType))
             return false;
-
-        // Validate trusted proxies are valid IP addresses or CIDR ranges
 
         foreach (var proxy in TrustedProxies)
         {
-            if (string.IsNullOrWhiteSpace(proxy))
-                return false;
-
-            // Check if it's a valid IP or CIDR
-            if (!IsValidIpOrCidr(proxy))
+            if (string.IsNullOrWhiteSpace(proxy) || !NetworkSettingsValidation.IsValidIpOrCidr(proxy))
                 return false;
         }
 
         return true;
-    }
-
-    private static bool IsValidIpOrCidr(string input)
-    {
-        if (string.IsNullOrWhiteSpace(input))
-            return false;
-
-        // Check for CIDR notation (e.g., 192.168.1.0/24)
-        if (input.Contains('/'))
-        {
-            var parts = input.Split('/');
-            if (parts.Length != 2)
-                return false;
-
-            return IPAddress.TryParse(parts[0], out _)
-                && int.TryParse(parts[1], out var cidr)
-                && cidr >= 0
-                && cidr <= 32;
-        }
-
-        // Check for single IP address
-        return IPAddress.TryParse(input, out _);
     }
 }

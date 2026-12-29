@@ -102,9 +102,24 @@ public static class EnvKeys
     public const string DotNetEnvironment = "DOTNET_ENVIRONMENT";
 
     /// <summary>
+    /// ASP.NET Core fallback environment variable used when <see cref="DotNetEnvironment"/> is not set.
+    /// </summary>
+    public const string AspNetCoreEnvironment = "ASPNETCORE_ENVIRONMENT";
+
+    /// <summary>
     /// Selects the HTTP port exposed by ASP.NET Core so the process binds to the deployment's port.
     /// </summary>
     public const string DotNetHttpPorts = "DOTNET_HTTP_PORTS";
+
+    /// <summary>
+    /// ASP.NET Core listen URLs used as a fallback when <see cref="DotNetHttpPorts"/> is not set.
+    /// </summary>
+    public const string DotNetUrls = "DOTNET_URLS";
+
+    /// <summary>
+    /// ASP.NET Core listen URLs fallback variable.
+    /// </summary>
+    public const string AspNetCoreUrls = "ASPNETCORE_URLS";
 
     /// <summary>
     /// Selects the Unix process user ID so container file ownership matches the deployment user.
@@ -130,6 +145,16 @@ public static class EnvKeys
     /// Disables embedded desktop-window mode so the application launches browser-only mode when requested.
     /// </summary>
     public const string DesktopEmbeddedDisabled = "REAPARR_DESKTOP_EMBEDDED_DISABLED";
+
+    /// <summary>
+    /// Runs a desktop build as a plain web server without opening an embedded window or browser.
+    /// </summary>
+    public const string DesktopWebMode = "REAPARR_WEB_MODE";
+
+    /// <summary>
+    /// Overrides the default host binding for desktop/web mode when no explicit URL is provided.
+    /// </summary>
+    public const string DesktopHost = "REAPARR_HOST";
 
     /// <summary>
     /// Carries the telemetry ingestion origin into generated Nuxt output so the frontend has its public telemetry host.

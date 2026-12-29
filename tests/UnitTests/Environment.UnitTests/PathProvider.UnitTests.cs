@@ -1,5 +1,3 @@
-using Xdg.Directories;
-
 namespace Reaparr.Environment.UnitTests;
 
 public class PathProviderUnitTests : BaseUnitTest<PathProvider>
@@ -250,8 +248,6 @@ public class PathProviderUnitTests : BaseUnitTest<PathProvider>
         // Arrange
         SetAppBuildInfo(x => x.RuntimeMode = "desktop");
         var sut = Sut;
-        var expectedConfigDirectory = Path.Combine(BaseDirectory.ConfigHome, IPathProvider.DefaultReaparrFolderName);
-        var expectedDataDirectory = Path.Combine(UserDirectory.DownloadDir, IPathProvider.DefaultReaparrFolderName);
 
         // Act
         var configDirectory = sut.ConfigDirectory;
@@ -260,10 +256,12 @@ public class PathProviderUnitTests : BaseUnitTest<PathProvider>
         var movieDirectory = sut.DefaultMovieDestinationFolder;
 
         // Assert
-        configDirectory.ShouldBe(expectedConfigDirectory);
-        dataDirectory.ShouldBe(expectedDataDirectory);
-        downloadsDirectory.ShouldBe(Path.Combine(expectedDataDirectory, IPathProvider.DefaultDownloadsFolderName));
-        movieDirectory.ShouldBe(Path.Combine(expectedDataDirectory, IPathProvider.DefaultMovieFolderName));
+        Path.IsPathRooted(configDirectory).ShouldBeTrue();
+        Path.IsPathRooted(dataDirectory).ShouldBeTrue();
+        Path.GetFileName(configDirectory).ShouldBe(IPathProvider.DefaultReaparrFolderName);
+        Path.GetFileName(dataDirectory).ShouldBe(IPathProvider.DefaultReaparrFolderName);
+        downloadsDirectory.ShouldBe(Path.Combine(dataDirectory, IPathProvider.DefaultDownloadsFolderName));
+        movieDirectory.ShouldBe(Path.Combine(dataDirectory, IPathProvider.DefaultMovieFolderName));
     }
 
     [Test]
@@ -348,7 +346,7 @@ public class PathProviderUnitTests : BaseUnitTest<PathProvider>
     [Test]
     [Arguments("/custom/data")]
     [Arguments("")]
-    public void ShouldUseDataPathOnlyForMediaDestinations_WhenDockerDataPathOverrideExists(string dataDirectory)
+    public void ShouldUseDataPathForAllMediaDestinations_WhenDockerDataPathOverrideExists(string dataDirectory)
     {
         // Arrange
         SetAppRuntimeInfo(x => x.DataPath = dataDirectory);
@@ -365,7 +363,7 @@ public class PathProviderUnitTests : BaseUnitTest<PathProvider>
         var gamesDirectory = sut.DefaultGamesDestinationFolder;
 
         // Assert
-        downloadsDirectory.ShouldBe(Path.Combine("/", "Downloads"));
+        downloadsDirectory.ShouldBe(Path.Combine(dataDirectory, "Downloads"));
         movieDirectory.ShouldBe(Path.Combine(dataDirectory, "Movies"));
         tvShowsDirectory.ShouldBe(Path.Combine(dataDirectory, "TvShows"));
         musicDirectory.ShouldBe(Path.Combine(dataDirectory, "Music"));

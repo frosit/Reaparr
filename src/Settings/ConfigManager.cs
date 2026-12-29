@@ -120,12 +120,14 @@ public class ConfigManager : IConfigManager
             var cleanedJson = readResult.Value.Replace("\r\n", "");
             var loadedSettings = UserSettingsSerializer.Deserialize(cleanedJson);
 
+            SanitizeLoadedSettings(loadedSettings);
             _userSettings.UpdateSettings(loadedSettings);
 
             return Result.Ok().WithSuccess("UserSettings were loaded successfully!").LogInformation();
         }
         catch (Exception e)
         {
+            BackupCorruptConfig(readResult.Value);
             _log.Here().Error(e, "Failed to parse {ConfigFileName}; resetting settings", _pathProvider.ConfigFileName);
             return ResetConfig();
         }
@@ -163,8 +165,161 @@ public class ConfigManager : IConfigManager
 
     private Result WriteToConfigFile(string jsonSettingsString)
     {
-        var writeResult = Result.Try(() => _file.WriteAllText(_pathProvider.ConfigFileLocation, jsonSettingsString));
-        return writeResult.IsFailed ? writeResult.WithError("Failed to write config settings").LogError() : Result.Ok();
+        var configPath = _pathProvider.ConfigFileLocation;
+        var tempPath = _path.Combine(
+            _pathProvider.ConfigDirectory,
+            string.Concat(_path.GetFileName(configPath), ".tmp")
+        );
+        var writeResult = Result.Try(() => _file.WriteAllText(tempPath, jsonSettingsString));
+        if (writeResult.IsFailed)
+            return writeResult.WithError("Failed to write config settings").LogError();
+
+        var moveResult = Result.Try(() => _file.Move(tempPath, configPath, overwrite: true));
+        if (moveResult.IsFailed)
+        {
+            Result.Try(() =>
+            {
+                if (_file.Exists(tempPath))
+                    _file.Delete(tempPath);
+            });
+            return moveResult.WithError("Failed to replace config settings").LogError();
+        }
+
+        return Result.Ok();
+    }
+
+    private void BackupCorruptConfig(string contents)
+    {
+        if (string.IsNullOrWhiteSpace(contents))
+            return;
+
+        try
+        {
+            var backupPath = _path.Combine(
+                _pathProvider.ConfigDirectory,
+                string.Concat(
+                    _pathProvider.ConfigFileName,
+                    ".corrupt-",
+                    DateTimeOffset.UtcNow.ToString("yyyyMMddTHHmmssfff", System.Globalization.CultureInfo.InvariantCulture),
+                    ".json"
+                )
+            );
+            _file.WriteAllText(backupPath, contents);
+            _log.Here().Warning("Backed up unreadable {ConfigFileName} to {BackupPath}", _pathProvider.ConfigFileName, backupPath);
+        }
+        catch (Exception e)
+        {
+            _log.Here().Error(e, "Failed to back up unreadable {ConfigFileName}", _pathProvider.ConfigFileName);
+        }
+    }
+
+    private void SanitizeLoadedSettings(UserSettings settings)
+    {
+        if (!TimeZoneInfo.TryFindSystemTimeZoneById(settings.DateTimeSettings.TimeZone, out _))
+        {
+            _log.Here()
+                .Warning(
+                    "Invalid time zone {TimeZone} in {ConfigFileName}; falling back to UTC",
+                    settings.DateTimeSettings.TimeZone,
+                    _pathProvider.ConfigFileName
+                );
+            settings.DateTimeSettings.TimeZone = "UTC";
+        }
+
+        if (settings.DownloadManagerSettings.DownloadSegments <= 0)
+        {
+            _log.Here()
+                .Warning(
+                    "Invalid DownloadSegments value {DownloadSegments} in {ConfigFileName}; falling back to {DefaultSegments}",
+                    settings.DownloadManagerSettings.DownloadSegments,
+                    _pathProvider.ConfigFileName,
+                    DownloadManagerSettingsModule.Create().DownloadSegments
+                );
+            settings.DownloadManagerSettings.DownloadSegments = DownloadManagerSettingsModule.Create().DownloadSegments;
+        }
+
+        if (!DownloadSchedule.IsValidDays(settings.DownloadManagerSettings.DownloadSchedule.Days))
+        {
+            _log.Here()
+                .Warning(
+                    "Invalid global download schedule in {ConfigFileName}; disabling schedule and clearing days",
+                    _pathProvider.ConfigFileName
+                );
+            settings.DownloadManagerSettings.DownloadSchedule = new DownloadSchedule
+            {
+                Enabled = false,
+                Days = [],
+            };
+        }
+
+        for (var index = 0; index < settings.ServerSettings.Data.Count; index++)
+        {
+            var server = settings.ServerSettings.Data[index];
+            if (server.DownloadSchedule is not null && !ServerDownloadSchedule.IsValid(server.DownloadSchedule))
+            {
+                _log.Here()
+                    .Warning(
+                        "Invalid download schedule for server {MachineIdentifier} in {ConfigFileName}; clearing schedule",
+                        server.MachineIdentifier,
+                        _pathProvider.ConfigFileName
+                    );
+                settings.ServerSettings.Data[index] = server with { DownloadSchedule = null };
+            }
+        }
+
+        var network = settings.NetworkSettings;
+        if (!NetworkSettingsValidation.IsValidReverseProxyUrl(network.ReverseProxyUrl))
+        {
+            _log.Here().Warning("Invalid ReverseProxyUrl in {ConfigFileName}; clearing value", _pathProvider.ConfigFileName);
+            network.ReverseProxyUrl = string.Empty;
+        }
+
+        if (!NetworkSettingsValidation.IsValidBasePath(network.BasePath))
+        {
+            _log.Here().Warning("Invalid BasePath in {ConfigFileName}; clearing value", _pathProvider.ConfigFileName);
+            network.BasePath = string.Empty;
+        }
+
+        if (!NetworkSettingsValidation.IsValidHeaderName(network.ForwardedHostHeader))
+        {
+            _log.Here()
+                .Warning("Invalid ForwardedHostHeader in {ConfigFileName}; clearing value", _pathProvider.ConfigFileName);
+            network.ForwardedHostHeader = string.Empty;
+        }
+
+        if (!NetworkSettingsValidation.IsValidHeaderName(network.ForwardedPathHeader))
+        {
+            _log.Here()
+                .Warning("Invalid ForwardedPathHeader in {ConfigFileName}; clearing value", _pathProvider.ConfigFileName);
+            network.ForwardedPathHeader = string.Empty;
+        }
+
+        var validProxyIps = network
+            .AllowedProxyIps.Where(NetworkSettingsValidation.IsValidIpOrCidr)
+            .Select(value => value.Trim())
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        if (validProxyIps.Count != network.AllowedProxyIps.Count)
+        {
+            _log.Here()
+                .Warning(
+                    "Removed {RemovedCount} invalid AllowedProxyIps entries from {ConfigFileName}",
+                    network.AllowedProxyIps.Count - validProxyIps.Count,
+                    _pathProvider.ConfigFileName
+                );
+            network.AllowedProxyIps = validProxyIps;
+        }
+
+        var headerAuthentication = settings.AuthenticationSettings.HeaderAuthentication;
+        if (!headerAuthentication.IsValid())
+        {
+            _log.Here()
+                .Warning(
+                    "Invalid header authentication settings in {ConfigFileName}; disabling header authentication",
+                    _pathProvider.ConfigFileName
+                );
+            headerAuthentication.Enabled = false;
+        }
     }
 
     private Result<string> ReadFromConfigFile()
