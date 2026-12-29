@@ -36,6 +36,32 @@ public class Program
     [STAThread]
     public static async Task Main(string[] args)
     {
+        var commandLineResult = AppCommandLineOptions.Parse(args);
+        if (commandLineResult.IsFailed)
+        {
+            foreach (var error in commandLineResult.Errors)
+                Console.Error.WriteLine($"error: {error.Message}");
+            Console.Error.WriteLine("Run with --help to list supported options.");
+            System.Environment.ExitCode = 2;
+            return;
+        }
+
+        var commandLine = commandLineResult.Value;
+        if (commandLine.ShowHelp)
+        {
+            Console.WriteLine(AppCommandLineOptions.GetHelpText(_appBuildInfo));
+            return;
+        }
+
+        if (commandLine.ShowVersion)
+        {
+            Console.WriteLine(AppCommandLineOptions.GetVersionText(_appBuildInfo));
+            return;
+        }
+
+        commandLine.ApplyToEnvironment();
+        args = commandLine.RemainingArguments.ToArray();
+
         FluentResultConfiguration.Setup();
 
         _pathProvider = new PathProvider(_appBuildInfo, _appRuntimeInfo);
@@ -45,7 +71,16 @@ public class Program
 
         // Skip logger setup in integration test mode to preserve test logger
         if (!_appRuntimeInfo.IsIntegrationTestMode)
+        {
             LogFactory.SetupLogging(signalRLogConfig, _appRuntimeInfo, _appRuntimeInfo.LogLevel);
+            if (_pathProvider is not null)
+                _log.Here()
+                    .Information(
+                        "Effective directories - config: {ConfigDirectory}, data: {DataDirectory}",
+                        _pathProvider.ConfigDirectory,
+                        _pathProvider.DataDirectory
+                    );
+        }
 
         // This should be run at the very start before anything is initiated
         var velopackResult = Result.Try(() => VelopackApp.Build().Run());
@@ -105,7 +140,10 @@ public class Program
         CancellationToken cancellationToken = default
     )
     {
-        var isDesktopProcess = appBuildInfo.IsDesktopMode && !appRuntimeInfo.IsIntegrationTestMode;
+        var isDesktopProcess =
+            appBuildInfo.IsDesktopMode
+            && !appRuntimeInfo.IsIntegrationTestMode
+            && !appRuntimeInfo.IsDesktopWebMode;
         if (isDesktopProcess)
         {
             var coordinator = app.Services.GetRequiredService<IDesktopSingleInstanceCoordinator>();
