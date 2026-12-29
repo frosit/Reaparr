@@ -44,7 +44,10 @@ internal sealed class DesktopPublishBuildCommandHandler : ICommandHandler<Deskto
     {
         var settings = command.Settings;
         var runtime = DesktopRuntimeCatalog.Get(settings.RuntimeIdentifier);
-        var buildDate = DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture);
+        var buildDate = DateTimeOffset.UtcNow.ToString(
+            "yyyy-MM-ddTHH:mm:ssZ",
+            System.Globalization.CultureInfo.InvariantCulture
+        );
 
         if (string.IsNullOrWhiteSpace(settings.Version))
             return Result.Fail<int>("A build version is required. Pass --version <VERSION>.");
@@ -60,20 +63,31 @@ internal sealed class DesktopPublishBuildCommandHandler : ICommandHandler<Deskto
             return Result.Fail<int>(telemetryValidationError);
 
         var publishDirectory = _paths.PublishDirectory(runtime.RuntimeIdentifier);
-        var frontendPath = new BuildDirectoryPath(_fileSystem, GetFrontendPublicDirectory(settings));
+        var frontendSourcePath = GetFrontendPublicDirectory(settings);
+        var frontendPath = new BuildDirectoryPath(_fileSystem, frontendSourcePath);
         var wwwrootPath = new BuildDirectoryPath(_fileSystem, _fileSystem.Path.Combine(publishDirectory, "wwwroot"));
         var separator = _fileSystem.Path.DirectorySeparatorChar;
-        if (string.Equals(frontendPath.Value, wwwrootPath.Value, StringComparison.OrdinalIgnoreCase)
+        if (
+            string.Equals(frontendPath.Value, wwwrootPath.Value, StringComparison.OrdinalIgnoreCase)
             || frontendPath.IsParentOf(wwwrootPath, separator)
-            || wwwrootPath.IsParentOf(frontendPath, separator))
-            return Result.Fail<int>($"Frontend input '{frontendPath.Value}' must not overlap published wwwroot '{wwwrootPath.Value}', including paths differing only by case.").LogError();
+            || wwwrootPath.IsParentOf(frontendPath, separator)
+        )
+            return Result
+                .Fail<int>(
+                    $"Frontend input '{frontendPath.Value}' must not overlap published wwwroot '{wwwrootPath.Value}', including paths differing only by case."
+                )
+                .LogError();
 
         if (!settings.DryRun)
         {
-            if (!string.IsNullOrWhiteSpace(settings.FrontendPublicDirectory)
+            if (
+                !string.IsNullOrWhiteSpace(settings.FrontendPublicDirectory)
                 && _fileSystem.Path.GetRelativePath(_paths.FrontendPublicDirectory, frontendPath.Value) != "."
-                && !_fileSystem.Directory.Exists(frontendPath.Value))
-                return Result.Fail<int>($"Prebuilt frontend input directory was not found at '{frontendPath.Value}'.").LogError();
+                && !_fileSystem.Directory.Exists(frontendPath.Value)
+            )
+                return Result
+                    .Fail<int>($"Prebuilt frontend input directory was not found at '{frontendPath.Value}'.")
+                    .LogError();
 
             await _commandRunner.RequireCommandAsync("dotnet");
         }
@@ -102,6 +116,7 @@ internal sealed class DesktopPublishBuildCommandHandler : ICommandHandler<Deskto
             $"-p:ReaparrTelemetryProjectToken={settings.TelemetryProjectToken ?? string.Empty}",
             $"-p:ReaparrBuildDate={buildDate}",
             $"-p:PublishDir={publishDirectory}{_fileSystem.Path.DirectorySeparatorChar}",
+            $"-p:ReaparrFrontendSource={frontendSourcePath}",
         ];
         if (settings.DryRun)
         {
@@ -135,10 +150,12 @@ internal sealed class DesktopPublishBuildCommandHandler : ICommandHandler<Deskto
 
     private async Task PrepareFrontendAsync(DesktopCommandSettings settings, string sourceDirectory)
     {
-        if (_fileSystem.Directory.Exists(sourceDirectory) && !string.IsNullOrWhiteSpace(settings.FrontendPublicDirectory))
+        if (
+            _fileSystem.Directory.Exists(sourceDirectory)
+            && !string.IsNullOrWhiteSpace(settings.FrontendPublicDirectory)
+        )
         {
-            _log.Here()
-                .Information("Reusing existing frontend output from {FrontendPublicDirectory}", sourceDirectory);
+            _log.Here().Information("Reusing existing frontend output from {FrontendPublicDirectory}", sourceDirectory);
             return;
         }
 
@@ -175,10 +192,18 @@ internal sealed class DesktopPublishBuildCommandHandler : ICommandHandler<Deskto
             );
     }
 
-    private string GetFrontendPublicDirectory(DesktopCommandSettings settings) =>
-        string.IsNullOrWhiteSpace(settings.FrontendPublicDirectory)
-            ? _paths.FrontendPublicDirectory
-            : _fileSystem.Path.GetFullPath(settings.FrontendPublicDirectory, _paths.RootDirectory);
+    private string GetFrontendPublicDirectory(DesktopCommandSettings settings)
+    {
+        if (string.IsNullOrWhiteSpace(settings.FrontendPublicDirectory))
+            return _paths.FrontendPublicDirectory;
+
+        if (_fileSystem.Path.IsPathRooted(settings.FrontendPublicDirectory))
+            return _fileSystem.Path.GetFullPath(settings.FrontendPublicDirectory);
+
+        return _fileSystem.Path.GetFullPath(
+            _fileSystem.Path.Combine(_paths.RootDirectory, settings.FrontendPublicDirectory)
+        );
+    }
 
     private bool ShouldInstallFrontendDependencies(string clientAppDirectory)
     {

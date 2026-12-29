@@ -17,6 +17,9 @@
         <SpaRoot>ClientApp\</SpaRoot>
         <DefaultItemExcludes>$(DefaultItemExcludes);$(SpaRoot)node_modules\**</DefaultItemExcludes>
         <GenerateDocumentationFile>true</GenerateDocumentationFile>
+        <ReaparrFrontendSource
+            Condition="'$(ReaparrFrontendSource)' == '' and '$(PublishSingleFile)' == 'true' and Exists('$(MSBuildProjectDirectory)\ClientApp\.output\public\index.html')"
+            >$(MSBuildProjectDirectory)\ClientApp\.output\public</ReaparrFrontendSource>
     </PropertyGroup>
     <ItemGroup>
         <InternalsVisibleTo Include="FluentResultExtension.UnitTests" />
@@ -106,6 +109,14 @@
     </ItemGroup>
     <ItemGroup>
         <Folder Include="wwwroot\" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(ReaparrFrontendSource)' != '' and Exists('$(ReaparrFrontendSource)\index.html')">
+        <EmbeddedResource
+            Include="$(ReaparrFrontendSource)\**\*"
+            Exclude="$(ReaparrFrontendSource)\**\*.map"
+            LogicalName="ReaparrFrontend/%(RecursiveDir)%(Filename)%(Extension)"
+            WithCulture="false"
+        />
     </ItemGroup>
     <ItemGroup Condition="'$(ReaparrTelemetryHost)' != '' and '$(ReaparrTelemetryProjectToken)' != ''">
         <AssemblyMetadata Include="ReaparrTelemetryHost" Value="$(ReaparrTelemetryHost.TrimEnd('/'))" />

@@ -172,6 +172,7 @@ internal class DesktopPublishWorkflowUnitTests : BaseUnitTest<DesktopPublishBuil
             "-p:ReaparrTelemetryHost=https://telemetry.example.test",
             "-p:ReaparrTelemetryProjectToken=phc_public-token_123",
             $"-p:PublishDir={publishDirectory}{fileSystem.Path.DirectorySeparatorChar}",
+            $"-p:ReaparrFrontendSource={fileSystem.Path.GetFullPath("/repo/src/AppHost/ClientApp/.output/public")}",
         ];
 
         Mock.Mock<IDesktopCommandRunner>()
@@ -192,6 +193,7 @@ internal class DesktopPublishWorkflowUnitTests : BaseUnitTest<DesktopPublishBuil
                             TimeSpan.FromSeconds(1)
                         )
                         && arguments[9] == publishArguments[8]
+                        && arguments[10] == publishArguments[9]
                     ),
                     null,
                     null

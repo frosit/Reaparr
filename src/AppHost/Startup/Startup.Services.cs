@@ -118,16 +118,21 @@ public static partial class Startup
 
         if (!appRuntimeInfo.IsIntegrationTestMode)
         {
-            // Used to deploy the front-end Nuxt client
-            if (env.IsProduction())
+            // Used to deploy the front-end Nuxt client from physical wwwroot or embedded single-file resources.
+            var webRootPath = FrontendAssets.ResolveWebRootPath(appBuildInfo, _log);
+            if (File.Exists(Path.Combine(webRootPath, "index.html")))
             {
-                var path = Path.Combine(AppContext.BaseDirectory, "wwwroot");
-                _log.Here().Debug("Setting up SPA static files for production at {Path}", path);
-                services.AddSpaStaticFiles(configuration => configuration.RootPath = path);
+                _log.Here().Debug("Setting up SPA static files at {Path}", webRootPath);
+                services.AddSpaStaticFiles(configuration => configuration.RootPath = webRootPath);
             }
-
-            if (env.IsDevelopment())
-                services.AddSpaStaticFiles(configuration => configuration.RootPath = "ClientApp");
+            else
+            {
+                _log.Here()
+                    .Warning(
+                        "No frontend index.html was found at {WebRootPath}; the web UI will not be served by this process",
+                        webRootPath
+                    );
+            }
 
             // Setup SignalR
             services

@@ -60,6 +60,7 @@ RUN dotnet restore "src/AppHost/AppHost.csproj" --locked-mode
 ARG BUILD_DATE
 
 COPY . .
+COPY --from=frontend-public / /src/src/AppHost/ClientApp/.output/public
 WORKDIR "/src/src/AppHost"
 
 ## Build and Publish
@@ -77,6 +78,7 @@ RUN case "${TARGETPLATFORM}" in \
     /p:ReaparrBuildDate="${BUILD_DATE:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}" \
     /p:ReaparrRuntimeMode=docker \
     /p:ReaparrRuntimeIdentifier="${REAPARR_RUNTIME_IDENTIFIER}" \
+    /p:ReaparrFrontendSource=/src/src/AppHost/ClientApp/.output/public \
     -p:UseAppHost=false \
     -p:CSharpier_Bypass=true
 

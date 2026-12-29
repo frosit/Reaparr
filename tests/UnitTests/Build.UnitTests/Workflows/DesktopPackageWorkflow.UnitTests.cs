@@ -300,7 +300,8 @@ internal class DesktopPackageWorkflowUnitTests : BaseUnitTest
                 + "-p:Version=1.2.3 -p:InformationalVersion=1.2.3-dev.1 "
                 + "-p:ReaparrTelemetryHost=https://telemetry.example.test -p:ReaparrTelemetryProjectToken=[REDACTED] "
                 + "-p:ReaparrBuildDate=<utc-build-date> "
-                + $"\"-p:PublishDir={publish}{fileSystem.Path.DirectorySeparatorChar}\""
+                + $"\"-p:PublishDir={publish}{fileSystem.Path.DirectorySeparatorChar}\" "
+                + $"\"-p:ReaparrFrontendSource={paths.FrontendPublicDirectory}\""
         );
         expectedCommands.Add(
             $"vpk pack --packId Reaparr --packTitle Reaparr --packVersion 1.2.3 --packDir \"{publish}\" "

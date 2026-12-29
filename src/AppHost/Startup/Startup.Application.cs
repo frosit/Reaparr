@@ -65,8 +65,12 @@ public static partial class Startup
             });
         }
 
-        // Setup production SPA
-        if (!appRuntimeInfo.IsIntegrationTestMode && env.IsProduction())
+        // Serve the built/embedded SPA when static assets were registered (physical wwwroot or extracted embedded files).
+        if (
+            !appRuntimeInfo.IsIntegrationTestMode
+            && app.Services.GetService<Microsoft.AspNetCore.SpaServices.StaticFiles.ISpaStaticFileProvider>()
+                is not null
+        )
             app.UseProductionSpa();
 
         // Use custom header authentication middleware
