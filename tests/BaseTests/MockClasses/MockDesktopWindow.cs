@@ -61,6 +61,8 @@ public sealed class MockDesktopWindow : IDesktopWindow
         IsInitialized = false;
     }
 
+    public void StartMessageLoop() { }
+
     public void WaitForClose()
     {
         WaitForCloseCalls++;

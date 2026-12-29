@@ -51,7 +51,12 @@ public interface IDesktopWindow
     bool IsInitialized { get; }
 
     /// <summary>
-    /// Starts the native window message loop when needed.
+    /// Starts the native window message loop on the window's UI thread without blocking the caller.
+    /// </summary>
+    void StartMessageLoop();
+
+    /// <summary>
+    /// Waits until the native window has closed.
     /// </summary>
     void WaitForClose();
 }

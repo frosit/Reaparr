@@ -2,9 +2,12 @@ import { fileURLToPath } from 'url';
 import { readFileSync } from 'node:fs';
 import { defineNuxtConfig } from 'nuxt/config';
 
-const posthogBrowserApiHost = (process.env.NUXT_PUBLIC_PLATFORM ?? process.env.PLATFORM) === 'docker'
+const platform = process.env.NUXT_PUBLIC_PLATFORM ?? process.env.PLATFORM ?? 'UNKNOWN';
+const apiPort = process.env.NUXT_PUBLIC_API_PORT ?? process.env.API_PORT ?? '5000';
+const version = process.env.NUXT_PUBLIC_VERSION ?? process.env.VERSION ?? '9.9.9';
+const posthogBrowserApiHost = platform === 'docker' || platform === 'desktop'
 	? `${(process.env.NUXT_APP_BASE_URL || '/').replace(/\/$/, '')}/e`
-	: `http://localhost:${process.env.NUXT_PUBLIC_API_PORT ?? process.env.API_PORT ?? '5000'}/e`;
+	: `http://localhost:${apiPort}/e`;
 const posthogUiHost = (process.env.NUXT_PUBLIC_RP_HOST || '').replace('.i.posthog.com', '.posthog.com');
 
 // https://nuxt.com/docs/api/configuration/nuxt-config
@@ -59,9 +62,9 @@ export default defineNuxtConfig({
 		// Config within public will be also exposed to the client
 		public: {
 			nodeEnv: process.env.NODE_ENV || 'development',
-			apiPort: process.env.API_PORT || '5000',
-			platform: process.env.PLATFORM || 'UNKNOWN',
-			version: process.env.VERSION || '9.9.9',
+			apiPort,
+			platform,
+			version,
 			posthog: {
 				publicKey: process.env.NUXT_PUBLIC_RP_KEY || '',
 				host: posthogBrowserApiHost,

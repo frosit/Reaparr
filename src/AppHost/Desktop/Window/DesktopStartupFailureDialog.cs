@@ -46,7 +46,7 @@ public class DesktopStartupFailureDialog
 
         var window = new PhotinoWindow()
             .SetTitle("Reaparr failed to start")
-            .SetMinSize(1400, 900)
+            .SetMinSize(900, 600)
             .SetMaximized(true)
             .Center()
             .SetResizable(true)

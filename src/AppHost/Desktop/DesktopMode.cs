@@ -84,11 +84,12 @@ public class DesktopMode : IDesktopMode
         _window = window;
         _window.ConfigureWindow();
 
-        _log.Here().Information("Desktop window initialized and navigation requested");
         _window.RegisterWindowClosingHandler(OnWindowClosing);
         _window.RegisterDesktopMessageHandler(message =>
             HandleDesktopMessages(window, desktopReadyCompletion, message)
         );
+        _window.StartMessageLoop();
+        _log.Here().Information("Desktop window initialized and navigation requested");
 
         _browserFallbackLaunched = false;
         _ = MonitorDesktopReadyTimeoutAsync(uriResult.Value, window, desktopReadyCompletion);

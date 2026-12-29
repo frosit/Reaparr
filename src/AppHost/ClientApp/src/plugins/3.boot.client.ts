@@ -17,9 +17,8 @@ export default defineNuxtPlugin((nuxtApp) => {
 
 		let baseUrl = `http://localhost:${publicEnv.apiPort}`;
 
-		if (publicEnv.platform === 'docker') {
-			const currentLocation = window.location;
-			baseUrl = `${currentLocation.protocol}//${currentLocation.hostname}:${currentLocation.port}`;
+		if (publicEnv.platform === 'docker' || publicEnv.platform === 'desktop') {
+			baseUrl = window.location.origin;
 		}
 
 		const appConfig: IAppConfig = {
@@ -31,16 +30,16 @@ export default defineNuxtPlugin((nuxtApp) => {
 		};
 		useLocalizationStore().setI18nObject(nuxtApp.$i18n as I18nObjectType);
 		setupAxios(appConfig, nuxtApp.$router as Router);
-		useGlobalStore()
-			.setupServices({ config: appConfig })
-			.subscribe(() => {
-				if (appConfig.platform === 'desktop' && canSendDesktopMessage()) {
-					sendDesktopMessage({
-						type: DesktopMessageType.DesktopReady,
-						value: 'ready',
-					});
-				}
+		useGlobalStore().setupServices({ config: appConfig }).subscribe();
+	});
+
+	nuxtApp.hook('app:mounted', () => {
+		if (canSendDesktopMessage()) {
+			sendDesktopMessage({
+				type: DesktopMessageType.DesktopReady,
+				value: 'ready',
 			});
+		}
 	});
 });
 
