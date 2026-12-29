@@ -118,11 +118,11 @@ internal sealed class AppCommandLineOptions
                     break;
                 case "--port":
                 case "-p":
-                    if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var port)
-                        || port is < 1 or > 65535)
-                        return Result.Fail<AppCommandLineOptions>(
-                            "Port must be an integer between 1 and 65535."
-                        );
+                    if (
+                        !int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var port)
+                        || port is < 1 or > 65535
+                    )
+                        return Result.Fail<AppCommandLineOptions>("Port must be an integer between 1 and 65535.");
                     options.Port = port;
                     break;
                 case "--host":
@@ -220,19 +220,13 @@ internal sealed class AppCommandLineOptions
 
         var port = Port ?? new AppRuntimeInfo().AppPort;
         var host = string.IsNullOrWhiteSpace(Host) ? "localhost" : Host!;
-        var formattedHost = host.Contains(':', StringComparison.Ordinal) && !host.StartsWith('[')
-            ? $"[{host}]"
-            : host;
+        var formattedHost = host.Contains(':', StringComparison.Ordinal) && !host.StartsWith('[') ? $"[{host}]" : host;
         var url = $"http://{formattedHost}:{port}";
         System.Environment.SetEnvironmentVariable(EnvKeys.DotNetUrls, url);
-        System.Environment.SetEnvironmentVariable(
-            EnvKeys.DotNetHttpPorts,
-            port.ToString(CultureInfo.InvariantCulture)
-        );
+        System.Environment.SetEnvironmentVariable(EnvKeys.DotNetHttpPorts, null);
     }
 
-    public static string GetHelpText(IAppBuildInfo buildInfo) =>
-        $$"""
+    public static string GetHelpText(IAppBuildInfo buildInfo) => $$"""
         Reaparr {{buildInfo.InformationalVersion}} ({{buildInfo.Version}})
 
         Usage:

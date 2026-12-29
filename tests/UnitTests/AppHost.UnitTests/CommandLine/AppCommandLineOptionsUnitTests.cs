@@ -31,44 +31,42 @@ public class AppCommandLineOptionsUnitTests
     [Test]
     public void ShouldMapPathAndCommonOptionsToEnvironmentKeys()
     {
-        var result = AppCommandLineOptions.Parse(
-            [
-                "--config-dir",
-                @"C:\data\config",
-                "--data-path",
-                @"D:\media",
-                "--downloads-path",
-                @"D:\downloads",
-                "--movies-path",
-                @"D:\movies",
-                "--tvshows-path",
-                @"D:\tv",
-                "--music-path",
-                @"D:\music",
-                "--photos-path",
-                @"D:\photos",
-                "--other-path",
-                @"D:\other",
-                "--games-path",
-                @"D:\games",
-                "--environment=Production",
-                "--log-level",
-                "info",
-                "--unmasked",
-                "--no-telemetry",
-                "--seq-url",
-                "http://localhost:5341",
-                "--seq-api-key",
-                "seq-key",
-                "--auth-header",
-                "X-Custom-User",
-                "--github-token",
-                "ghp_token",
-                "--browser",
-                "--env",
-                "CUSTOM_FLAG=value=with=equals",
-            ]
-        );
+        var result = AppCommandLineOptions.Parse([
+            "--config-dir",
+            @"C:\data\config",
+            "--data-path",
+            @"D:\media",
+            "--downloads-path",
+            @"D:\downloads",
+            "--movies-path",
+            @"D:\movies",
+            "--tvshows-path",
+            @"D:\tv",
+            "--music-path",
+            @"D:\music",
+            "--photos-path",
+            @"D:\photos",
+            "--other-path",
+            @"D:\other",
+            "--games-path",
+            @"D:\games",
+            "--environment=Production",
+            "--log-level",
+            "info",
+            "--unmasked",
+            "--no-telemetry",
+            "--seq-url",
+            "http://localhost:5341",
+            "--seq-api-key",
+            "seq-key",
+            "--auth-header",
+            "X-Custom-User",
+            "--github-token",
+            "ghp_token",
+            "--browser",
+            "--env",
+            "CUSTOM_FLAG=value=with=equals",
+        ]);
 
         result.IsSuccess.ShouldBeTrue();
         var options = result.Value;
@@ -136,7 +134,8 @@ public class AppCommandLineOptionsUnitTests
             result.Value.ApplyToEnvironment();
 
             System.Environment.GetEnvironmentVariable(EnvKeys.DotNetUrls).ShouldBe("http://0.0.0.0:8080");
-            System.Environment.GetEnvironmentVariable(EnvKeys.DotNetHttpPorts).ShouldBe("8080");
+            System.Environment.GetEnvironmentVariable(EnvKeys.DotNetHttpPorts).ShouldBeNull();
+            new AppRuntimeInfo().AppPort.ShouldBe(8080);
         }
         finally
         {

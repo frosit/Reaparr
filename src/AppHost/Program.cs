@@ -141,9 +141,7 @@ public class Program
     )
     {
         var isDesktopProcess =
-            appBuildInfo.IsDesktopMode
-            && !appRuntimeInfo.IsIntegrationTestMode
-            && !appRuntimeInfo.IsDesktopWebMode;
+            appBuildInfo.IsDesktopMode && !appRuntimeInfo.IsIntegrationTestMode && !appRuntimeInfo.IsDesktopWebMode;
         if (isDesktopProcess)
         {
             var coordinator = app.Services.GetRequiredService<IDesktopSingleInstanceCoordinator>();
