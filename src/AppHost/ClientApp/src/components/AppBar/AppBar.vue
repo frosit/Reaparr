@@ -19,11 +19,11 @@
 						class="row items-center no-wrap"
 						style="height: 2rem;">
 						<img
-							src="/img/logo/reaparr-full.svg"
+							:src="assetUrl('img/logo/reaparr-full.svg')"
 							alt="Reaparr"
 							style="height: 125%; width: auto;">
 						<img
-							src="/img/logo/reaparr-title.svg"
+							:src="assetUrl('img/logo/reaparr-title.svg')"
 							alt="Reaparr"
 							style="height: 100%; width: auto; margin-left: 0.5rem; margin-top: 3px;">
 					</div>
@@ -106,11 +106,11 @@
 				class="app-bar__brand q-pa-xs"
 				aria-label="Reaparr">
 				<img
-					src="/img/logo/reaparr-full.svg"
+					:src="assetUrl('img/logo/reaparr-full.svg')"
 					alt=""
 					class="app-bar__logo">
 				<img
-					src="/img/logo/reaparr-title.svg"
+					:src="assetUrl('img/logo/reaparr-title.svg')"
 					alt="Reaparr"
 					class="app-bar__title-logo">
 			</q-btn>
@@ -191,6 +191,10 @@
 import { useGlobalStore, useDialogStore, useUpdateStore } from '@store';
 import { DialogType } from '@enums';
 import { get, useClipboard } from '@vueuse/core';
+import { joinAppBasePath } from '@composables/app-base-path';
+
+const appBaseURL = useRuntimeConfig().app.baseURL;
+const assetUrl = (path: string) => joinAppBasePath(appBaseURL, path);
 
 const props = defineProps<{
 	showNavigationDrawerState?: boolean;

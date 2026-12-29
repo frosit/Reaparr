@@ -252,16 +252,19 @@ import { FolderType, IntegrationType, TestConnectionStatus, type IntegrationSumm
 import { DialogType } from '@enums';
 import { useDialogStore, useFolderPathStore, useIntegrationStore, useNotificationIntegrationsStore } from '@store';
 import { formatErrorResponse } from '@composables/common';
+import { joinAppBasePath } from '@composables/app-base-path';
 
 const emit = defineEmits<{ (e: 'notifications-changed'): void }>();
+const appBaseURL = useRuntimeConfig().app.baseURL;
+const assetUrl = (path: string) => joinAppBasePath(appBaseURL, path);
 const integrationTypes = [
-	{ type: IntegrationType.Sonarr, icon: '/img/logo/sonarr.svg' },
-	{ type: IntegrationType.Radarr, icon: '/img/logo/radarr.svg' },
+	{ type: IntegrationType.Sonarr, icon: assetUrl('img/logo/sonarr.svg') },
+	{ type: IntegrationType.Radarr, icon: assetUrl('img/logo/radarr.svg') },
 ] as const;
 const integrationChoices = [
 	...integrationTypes.map(({ type, icon }) => ({ type, icon, select: () => selectType(type) })),
-	{ type: IntegrationType.Apprise, icon: '/img/logo/apprise.svg', select: () => selectNotification(IntegrationType.Apprise) },
-	{ type: IntegrationType.Webhook, icon: '/img/logo/webhook.svg', select: () => selectNotification(IntegrationType.Webhook) },
+	{ type: IntegrationType.Apprise, icon: assetUrl('img/logo/apprise.svg'), select: () => selectNotification(IntegrationType.Apprise) },
+	{ type: IntegrationType.Webhook, icon: assetUrl('img/logo/webhook.svg'), select: () => selectNotification(IntegrationType.Webhook) },
 ];
 const requiredRules = [(value: string | number) => (typeof value === 'number' ? value > 0 : Boolean(value?.trim())) || 'Required'];
 const baseUrlRules = [

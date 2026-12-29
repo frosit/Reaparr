@@ -7,19 +7,22 @@ import type IAppConfig from '@class/IAppConfig';
 import type { Router } from 'vue-router';
 import type { I18nObjectType } from '@interfaces';
 import { defineNuxtPlugin } from '#app';
+import { resolveBackendBaseUrl } from '@composables/app-base-path';
 
 export default defineNuxtPlugin((nuxtApp) => {
-	const publicEnv = useRuntimeConfig().public;
+	const runtimeConfig = useRuntimeConfig();
+	const publicEnv = runtimeConfig.public;
 
 	nuxtApp.hook('app:created', () => {
 		Log.level = 4;
 		// Log.level = config.public.isProduction ? LogLevel.Debug : LogLevel.Debug;
 
-		let baseUrl = `http://localhost:${publicEnv.apiPort}`;
-
-		if (publicEnv.platform === 'docker' || publicEnv.platform === 'desktop') {
-			baseUrl = window.location.origin;
-		}
+		const baseUrl = resolveBackendBaseUrl(
+			publicEnv.platform,
+			window.location.origin,
+			runtimeConfig.app.baseURL,
+			publicEnv.apiPort,
+		);
 
 		const appConfig: IAppConfig = {
 			nodeEnv: publicEnv.nodeEnv,

@@ -7,6 +7,7 @@ import { useGlobalStore, useSettingsStore } from '@store';
 import type { BrowserTelemetryBootstrapDTO } from '@dto';
 import { defineNuxtPlugin } from '#app';
 import { createTelemetry } from '@composables/telemetry/createTelemetry';
+import { joinAppBasePath } from '@composables/app-base-path';
 // Bundle the version-pinned recorder adapter instead of downloading an unpatched recorder.
 import 'posthog-js/dist/reaparr-recorder.mjs';
 
@@ -532,8 +533,11 @@ export default defineNuxtPlugin({
 		nuxtApp.provide('telemetry', createTelemetry({
 			capture: (event, properties) => activeIdentity ? client.capture(event, properties) : undefined,
 		}));
-		const { publicKey, host, uiHost } = useRuntimeConfig().public.posthog;
+		const runtimeConfig = useRuntimeConfig();
+		const { publicKey, host, uiHost } = runtimeConfig.public.posthog;
 		if (!publicKey) return;
+		const appBaseURL = (runtimeConfig.app as { baseURL?: string } | undefined)?.baseURL ?? '/';
+		const resolvedHost = host.startsWith('/') ? joinAppBasePath(appBaseURL, host) : host;
 
 		const router = nuxtApp.$router as Router;
 		const globalStore = useGlobalStore();
@@ -541,7 +545,7 @@ export default defineNuxtPlugin({
 
 		// Even a previously opted-in SDK can request remote configuration at init. Wait for Reaparr first.
 		const config: Partial<PostHogConfig> = {
-			api_host: host,
+			api_host: resolvedHost,
 			ui_host: uiHost,
 			capture_pageview: false,
 			capture_exceptions: false,

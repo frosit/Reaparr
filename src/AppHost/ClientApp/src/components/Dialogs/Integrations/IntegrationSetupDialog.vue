@@ -200,6 +200,7 @@ import { DialogType } from '@enums';
 import { IntegrationSetupProgressStage, IntegrationType, type IntegrationSetupProgressDTO } from '@dto';
 import { useDialogStore, useIntegrationStore, useSignalrStore } from '@store';
 import { formatErrorResponse } from '@composables/common';
+import { joinAppBasePath } from '@composables/app-base-path';
 import { useSubscription } from '@vueuse/rxjs';
 
 type StepStatus = 'pending' | 'running' | 'success' | 'error';
@@ -222,7 +223,7 @@ useSubscription(signalrStore.integrationSetupProgressSubject.subscribe((progress
 	if (progress.integrationId === store.detail?.id) updateStep(progress);
 }));
 
-const integrationLogo = computed(() => store.draft.type === IntegrationType.Radarr ? '/img/logo/radarr.png' : '/img/logo/sonarr.png');
+const integrationLogo = computed(() => joinAppBasePath(useRuntimeConfig().app.baseURL, store.draft.type === IntegrationType.Radarr ? 'img/logo/radarr.png' : 'img/logo/sonarr.png'));
 const setupTexts = computed(() => {
 	const values = { type: store.draft.type };
 	return {
