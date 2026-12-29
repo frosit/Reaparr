@@ -200,12 +200,20 @@ public class ConfigManager : IConfigManager
                 string.Concat(
                     _pathProvider.ConfigFileName,
                     ".corrupt-",
-                    DateTimeOffset.UtcNow.ToString("yyyyMMddTHHmmssfff", System.Globalization.CultureInfo.InvariantCulture),
+                    DateTimeOffset.UtcNow.ToString(
+                        "yyyyMMddTHHmmssfff",
+                        System.Globalization.CultureInfo.InvariantCulture
+                    ),
                     ".json"
                 )
             );
             _file.WriteAllText(backupPath, contents);
-            _log.Here().Warning("Backed up unreadable {ConfigFileName} to {BackupPath}", _pathProvider.ConfigFileName, backupPath);
+            _log.Here()
+                .Warning(
+                    "Backed up unreadable {ConfigFileName} to {BackupPath}",
+                    _pathProvider.ConfigFileName,
+                    backupPath
+                );
         }
         catch (Exception e)
         {
@@ -245,11 +253,7 @@ public class ConfigManager : IConfigManager
                     "Invalid global download schedule in {ConfigFileName}; disabling schedule and clearing days",
                     _pathProvider.ConfigFileName
                 );
-            settings.DownloadManagerSettings.DownloadSchedule = new DownloadSchedule
-            {
-                Enabled = false,
-                Days = [],
-            };
+            settings.DownloadManagerSettings.DownloadSchedule = new DownloadSchedule { Enabled = false, Days = [] };
         }
 
         for (var index = 0; index < settings.ServerSettings.Data.Count; index++)
@@ -270,7 +274,8 @@ public class ConfigManager : IConfigManager
         var network = settings.NetworkSettings;
         if (!NetworkSettingsValidation.IsValidReverseProxyUrl(network.ReverseProxyUrl))
         {
-            _log.Here().Warning("Invalid ReverseProxyUrl in {ConfigFileName}; clearing value", _pathProvider.ConfigFileName);
+            _log.Here()
+                .Warning("Invalid ReverseProxyUrl in {ConfigFileName}; clearing value", _pathProvider.ConfigFileName);
             network.ReverseProxyUrl = string.Empty;
         }
 
@@ -283,14 +288,20 @@ public class ConfigManager : IConfigManager
         if (!NetworkSettingsValidation.IsValidHeaderName(network.ForwardedHostHeader))
         {
             _log.Here()
-                .Warning("Invalid ForwardedHostHeader in {ConfigFileName}; clearing value", _pathProvider.ConfigFileName);
+                .Warning(
+                    "Invalid ForwardedHostHeader in {ConfigFileName}; clearing value",
+                    _pathProvider.ConfigFileName
+                );
             network.ForwardedHostHeader = string.Empty;
         }
 
         if (!NetworkSettingsValidation.IsValidHeaderName(network.ForwardedPathHeader))
         {
             _log.Here()
-                .Warning("Invalid ForwardedPathHeader in {ConfigFileName}; clearing value", _pathProvider.ConfigFileName);
+                .Warning(
+                    "Invalid ForwardedPathHeader in {ConfigFileName}; clearing value",
+                    _pathProvider.ConfigFileName
+                );
             network.ForwardedPathHeader = string.Empty;
         }
 

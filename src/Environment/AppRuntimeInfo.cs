@@ -32,8 +32,7 @@ public class AppRuntimeInfo : IAppRuntimeInfo
                     return parsedPort;
             }
 
-            var urls =
-                GetEnvironmentVariable(EnvKeys.DotNetUrls) ?? GetEnvironmentVariable(EnvKeys.AspNetCoreUrls);
+            var urls = GetEnvironmentVariable(EnvKeys.DotNetUrls) ?? GetEnvironmentVariable(EnvKeys.AspNetCoreUrls);
             if (urls is not null)
             {
                 foreach (var entry in urls.Split(';', StringSplitOptions.RemoveEmptyEntries))

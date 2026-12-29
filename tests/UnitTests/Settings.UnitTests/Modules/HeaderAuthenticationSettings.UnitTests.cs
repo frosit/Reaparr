@@ -131,13 +131,32 @@ public class HeaderAuthenticationSettingsUnitTests : BaseUnitTest
         // Arrange
         var settings = HeaderAuthenticationSettings.Create();
         settings.Enabled = true;
-        settings.TrustedProxies = ["::1", "2001:db8::1", "2001:db8::/32", "fe80::1"];
+        settings.TrustedProxies = ["::1", "2001:db8::1", "2001:db8::/32", "2001:db8::/64", "fe80::1"];
 
         // Act
         var isValid = settings.IsValid();
 
         // Assert
         isValid.ShouldBeTrue();
+    }
+
+    [Test]
+    [Arguments("2001:db8::/64", true)]
+    [Arguments("2001:db8::/128", true)]
+    [Arguments("2001:db8::/129", false)]
+    [Arguments("2001:db8::/-1", false)]
+    public void ShouldValidateIpv6PrefixLength(string input, bool expectedValid)
+    {
+        // Arrange
+        var settings = HeaderAuthenticationSettings.Create();
+        settings.Enabled = true;
+        settings.TrustedProxies = [input];
+
+        // Act
+        var isValid = settings.IsValid();
+
+        // Assert
+        isValid.ShouldBe(expectedValid);
     }
 
     [Test]

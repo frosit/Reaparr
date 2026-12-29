@@ -90,4 +90,31 @@ public class ConfigManagerResetConfigUnitTests : BaseUnitTest<ConfigManager>
         result.Errors.ShouldContain(x => x.Message == "Failed to save a new config after resetting");
         storedFile.ReadAllText(paths.ConfigFileLocation).ShouldBe(originalContents);
     }
+
+    [Test]
+    public void ShouldBackupUnreadableConfigBeforeResetting()
+    {
+        // Arrange
+        SetupFileSystem();
+        var paths = Mock.Container.Resolve<IPathProvider>();
+        var fileSystem = Mock.Container.Resolve<IFileSystem>();
+        fileSystem.Directory.CreateDirectory(paths.ConfigDirectory);
+        const string originalContents = "{ invalid settings";
+        fileSystem.File.WriteAllText(paths.ConfigFileLocation, originalContents);
+
+        // Act
+        var result = Sut.LoadConfig();
+
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+        var backups = fileSystem
+            .Directory.GetFiles(paths.ConfigDirectory, $"{paths.ConfigFileName}.corrupt-*.json")
+            .ToArray();
+        backups.ShouldHaveSingleItem();
+        fileSystem.File.ReadAllText(backups[0]).ShouldBe(originalContents);
+        UserSettingsSerializer
+            .Deserialize(fileSystem.File.ReadAllText(paths.ConfigFileLocation))
+            .ToDTO()
+            .ShouldBeEquivalentTo(new UserSettings().ToDTO());
+    }
 }
